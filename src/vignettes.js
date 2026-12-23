@@ -145,10 +145,11 @@ window.Audio3D.installScenes = function (ns) {
     c.restore();
   }
 
-  function drawWalkingDoomer(c,x,y,t,energy,reflection,scale=1) {
+  function drawWalkingDoomer(c,x,y,t,energy,reflection,scale=1,gait="walk") {
     const {path,glow}=ink(c);
-    const step=t*5.25;
-    const bob=8*Math.cos(step*2);
+    const running=gait==='run';
+    const step=gait==='dawn'?0:t*5.25;
+    const bob=(running?20:8)*Math.cos(step*2);
     c.save();
     c.translate(x,y);
     c.scale(scale,scale);
@@ -171,9 +172,9 @@ window.Audio3D.installScenes = function (ns) {
       const lift=Math.max(0,Math.sin(phase));
       const stride=Math.cos(phase);
       const hip=310+side*47+sway;
-      const knee=hip+stride*36-lift*56;
-      const ankle=310+side*62+stride*46;
-      const footY=969-lift*65+side*5;
+      const knee=hip+stride*(running?65:36)-lift*(running?105:56);
+      const ankle=310+side*62+stride*(running?96:46);
+      const footY=969-lift*(running?126:65)+side*5;
       const ky=747+bob-lift*18;
       const pants=side<0?'#30363b':'#40464a';
       path('M'+(hip-58)+' '+(470+bob)+'L'+(knee-46)+' '+ky+'L'+(ankle-39)+' '+footY+
@@ -192,7 +193,7 @@ window.Audio3D.installScenes = function (ns) {
     c.translate(sway,bob);
     path('M204 475L398 475L400 555L310 574L199 551Z','#3c4246');
     c.translate(310,490);
-    c.rotate(.027*Math.sin(step));
+    c.rotate(.027*Math.sin(step)-(running ? .17 : 0));
     c.translate(-310,-490);
     upperBody(c,t,.036*Math.sin(step+.5)+.013*energy);
     c.restore();
@@ -210,6 +211,7 @@ window.Audio3D.installScenes = function (ns) {
     const opening=exiting?ease(.02,.23)*(1-ease(.53,.73)):0;
     const visibility=shot==='empty'?0:alpha;
     const size=.68+.32*stepOut;
+    const actorTime=t;
     if(shot==='dawn')t=0;
     skyline ||= street();
     c.save();
@@ -264,7 +266,7 @@ window.Audio3D.installScenes = function (ns) {
     }
     // Отражение идущего думера в луже
     c.globalAlpha=visibility*stepOut;
-    if(visibility && stepOut) drawWalkingDoomer(c, doomerX, doomerGroundY + 6, t, energy, true,size);
+    if(visibility && stepOut) drawWalkingDoomer(c, doomerX, doomerGroundY + 6, actorTime, energy, true,size,shot);
 
     // Капли дождя по лужам
     c.strokeStyle = '#8fa9bf55';
@@ -313,7 +315,7 @@ window.Audio3D.installScenes = function (ns) {
       c.rect(door+87-174*opening,158,174*opening,466);
       c.clip();
     }
-    drawWalkingDoomer(c, doomerX, doomerGroundY, shot==='dawn'?0:t, energy, false,size);
+    drawWalkingDoomer(c, doomerX, doomerGroundY, actorTime, energy, false,size,shot);
     c.restore();
     if(shot!=='dawn'){
       c.save();
@@ -618,7 +620,113 @@ window.Audio3D.installScenes = function (ns) {
     c.restore();
   }
 
+  const night=['desk','stairs','store','train','roof','bridge'];
+  const past=['childhood','love','friends','family','vacant','phone'];
+  ns.atlasFor=shot=>night.includes(shot)?'night':past.includes(shot)?'past':null;
+
+  // Каждая ячейка хранится в исходном разрешении. Отступ по краям
+  // исключает попадание соседней иллюстрации при интерполяции.
+  function illustrated(c,w,h,t,energy,shot,progress){
+    const {rect,glow,path}=ink(c);
+    const memory=past.includes(shot);
+    const image=ns[ns.atlasFor(shot)];
+    if(!image?.width){rect(0,0,w,h,'#101722');return;}
+    const idx=(memory?past:night).indexOf(shot);
+    const left=idx%2*591+4, top=Math.floor(idx/2)*443+4;
+    const pan=progress == null ? .5-.5*Math.cos(t*.25) : progress;
+    const zoom=1+.065*pan;
+    const scale=Math.max(w/583,h/435)*zoom;
+    const focus=memory?[.54,.48,.5,.51,.5,.49][idx]:[.53,.5,.5,.46,.44,.36][idx];
+    const travel=memory?[.32,.04,.48,.29,.45,.05][idx]:.24;
+    const offsetX=focus+(pan-.5)*travel;
+    const offsetY=memory?[.36,.18,.23,.36,.48,.36][idx]:[.35,.18,.25,.32,.38,.43][idx];
+    c.save();
+    c.translate((w-583*scale)*offsetX,(h-435*scale)*offsetY);
+    c.scale(scale,scale);
+    c.drawImage(image,left,top,583,435,0,0,583,435);
+    if(memory){
+      glow(80+pan*400,24,280,'#ffb84f26');
+      c.fillStyle='#ffebb486';
+      for(let i=0;i<80;i++)c.fillRect((i*93+t*7)%583,(i*151+435-t*9%435)%435,1,1);
+    }else{
+      const ember={desk:[369,186],stairs:[322,98],store:[340,95],train:[333,144],roof:[279,145],bridge:[259,162]}[shot];
+      glow(...ember,6+energy*6,'#ff7a3655');
+      for(let i=0;i<25;i++){
+        const a=(i/25+t*.33)%1;
+        glow(ember[0]+a*(17+Math.sin(8*a-t)*12),ember[1]-a*76,2+a*10,'rgba(217,222,230,'+.1*(1-a)+')');
+      }
+      if(shot==='desk')glow(503,247,153,'rgba(90,183,255,'+(.1+.15*energy)+')');
+      if(shot==='stairs'||shot==='store'){
+        const flicker=Math.sin(t*7)+Math.sin(t*3.1);
+        rect(0,0,583,435,flicker>1.82?'#0312274d':'#08102508');
+        glow(shot==='stairs'?318:160,36,125,'#fff5b02c');
+      }
+      if(shot==='train'){
+        c.save();c.beginPath();c.rect(0,45,177,197);c.clip();
+        for(let i=0;i<12;i++){
+          const px=(i*93+t*375)%340-87;
+          rect(px,80+i*11,45,2,'#ffdf8b88');glow(px,80+i*11,25,'#ffc07555');
+        }
+        c.restore();
+      }
+      if(shot==='roof'||shot==='bridge'){
+        for(let i=0;i<125;i++){
+          const y=(i*87+t*242)%455-10, dx=shot==='roof'?14:4;
+          const px=((i*43-t*70)%615+615)%615;
+          path('M'+px+' '+y+'l'+dx+' -12',null,'#b4d7ff40',.7);
+        }
+        if(shot==='bridge'){
+          for(let i=0;i<60;i++){
+            const px=322+i*37%251, py=255+i*41%41.7;
+            rect(px+Math.sin(t*3+i)*8,py,4+i%8,.8,'#ffbf6b80');
+          }
+        }
+      }
+    }
+    c.restore();
+  }
+
+  function bathroom(c,w,h,t){
+    const {rect,path,glow}=ink(c);
+    c.save();c.translate(w/2,0);c.scale(h/720,h/720);
+    rect(-650,0,1300,720,'#183338');
+    for(let i=-7;i<7;i++)for(let j=0;j<8;j++)
+      rect(i*96+1,j*96+1,93,93,(i+j)%3?'#466261':'#3e5b5c');
+    rect(-193,51,386,474,'#172a32');rect(-184,59,368,457,'#91afb2');
+    rect(-179,64,358,446,'#3b4e59');
+    const cycle=(1+Math.cos(t*1.1))/2;
+    const bend=Math.pow(cycle,4);
+    c.save();c.beginPath();c.rect(-179,64,358,446);c.clip();
+    glow(0,32,325,'#c7ffff99');
+    c.save();c.translate(-355,90+bend*65);c.scale(1.19,1.19);
+    upperBody(c,t,.07*Math.sin(t*.8));
+    c.restore();
+    for(const side of [-1,1]){
+      c.save();c.scale(side,1);
+      const hand=455-bend*146;
+      path('M142 542L58 '+hand,null,'#191d23',74);
+      path('M69 '+hand+'l-33 -49',null,'#dddcd5',45);
+      for(let j=0;j<4;j++)path('M'+(24+j*10)+' '+(hand-40)+'l-7 -32',null,'#eee9df',9);
+      c.restore();
+    }
+    rect(-180,64,360,450,'#92d3e217');
+    for(let i=0;i<94;i++)rect(i*71%350-175,70+(i*61+t*(1+i%4))%430,1,2+i%4,'#cce8eb66');
+    c.restore();
+    rect(-149,26,298,11,'#ebffff');glow(0,26,215,'#d7ffff50');
+    rect(-650,572,1300,152,'#23353b');
+    path('M-236 558Q0 521 236 558L183 692H-183Z','#bfd2d4','#1e3036',6);
+    path('M-202 565Q0 533 202 565Q0 670 -202 565','#627d82','#ebfafa',4);
+    path('M0 563v-51q0 -32 34 -29h24v30',null,'#172930',20);
+    path('M0 562v-51q0 -32 34 -29h24v30',null,'#c0d5d8',12);
+    rect(53,513,10,89,'#c6f4ff99');
+    for(let i=0;i<25;i++)rect(52+Math.sin(i+t*10)*17,595+Math.cos(i+t*5)*4,4,2,'#ebffffbb');
+    c.restore();
+  }
+
   ns.story=function(c,w,h,t,energy,shot,p,alpha,beat,mood,shake) {
+    if(ns.atlasFor(shot))return illustrated(c,w,h,t,energy,shot,p);
+    if(shot==='bath')return bathroom(c,w,h,t);
+    if(shot==='run')t*=1.65;
     if(shot==='sky')return nightSky(c,w,h,t,energy,p);
     if(['therapy','anxiety','diner'].includes(shot)){
       ns.drawMood(c,w,h,t,energy,shot);
@@ -693,7 +801,7 @@ window.Audio3D.installScenes = function (ns) {
     c.restore();
   }
 
-  ns.moods = new Set(['auto','sky','kitchen','yard', 'therapy', 'anxiety', 'diner']);
+  ns.moods = new Set([...night,...past,'bus','dawn','bath','auto','sky','kitchen','yard', 'therapy', 'anxiety', 'diner']);
   ns.drawMood = function (c, w, h, t, energy, type, time=0, duration=0) {
     if (type === 'yard') {
       const span = Math.min(15, duration*.45);

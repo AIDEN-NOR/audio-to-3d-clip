@@ -1,7 +1,7 @@
 (function(ns) {
   'use strict';
   // This function runs in a dedicated worker. No playback clock or DOM.
-  async function encode({o,w,h,fps,quality,channels,analysis,avatar,guest,sky,three}) {
+  async function encode({o,w,h,fps,quality,channels,analysis,avatar,images,three}) {
     const {Muxer,ArrayBufferTarget}=self.muxLibrary;
     const target=new ArrayBufferTarget();
     const rate=48000, samples=channels[0].length, duration=samples/rate;
@@ -13,8 +13,7 @@
     const ctx=screen.getContext('2d',{alpha:false,willReadFrequently:true});
     const api=self.Audio3D;
     api.doomer=avatar;
-    api.kitchenGuest=guest;
-    api.sky=sky;
+    Object.assign(api,images);
     let world;
     if(!api.moods.has(o.worldType)){
       if (three.url) importScripts(three.url);
@@ -81,16 +80,13 @@
     const channels=Array.from({length:Math.min(2,pcm.numberOfChannels)},(_,i)=>pcm.getChannelData(i).slice());
     await ns.doomer.decode();
     const avatar=await createImageBitmap(ns.doomer);
-    const needsGuest=o.worldType==='kitchen'||(o.worldType==='auto'&&o.mood==='nostalgia');
-    let guest;
-    if(needsGuest){
-      await ns.kitchenGuest.decode();
-      guest=await createImageBitmap(ns.kitchenGuest);
-    }
-    let sky;
-    if(o.worldType==='sky'||(o.worldType==='auto'&&o.mood==='melancholy')){
-      await ns.sky.decode();
-      sky=await createImageBitmap(ns.sky);
+    const shots=o.worldType==='auto'?ns.plan(o.cuts,pcm.duration,o.mood).map(s=>s.shot):[o.worldType];
+    const keys=new Set(shots.map(shot=>ns.atlasFor(shot)||({kitchen:'kitchenGuest',sky:'sky'})[shot]).filter(Boolean));
+    const images={};
+    for(const key of keys){
+      signal.throwIfAborted();
+      await ns[key].decode();
+      images[key]=await createImageBitmap(ns[key]);
     }
     signal.throwIfAborted();
     // Serialise shared scene functions to support direct file:// launches too.
@@ -109,8 +105,8 @@
           else if(data.file)resolve(new Blob([data.file],{type:'video/webm'}));
           else onProgress(data.percent);
         };
-        worker.postMessage({o,analysis,avatar,guest,sky,channels,w:landscape?width:height,h:landscape?height:width,
-          fps,quality,three:{url:document.querySelector('script[data-three]').src,code:document.querySelector('script[data-three]').textContent}},[avatar,guest,sky,...channels.map(c=>c.buffer)].filter(Boolean));
+        worker.postMessage({o,analysis,avatar,images,channels,w:landscape?width:height,h:landscape?height:width,
+          fps,quality,three:{url:document.querySelector('script[data-three]').src,code:document.querySelector('script[data-three]').textContent}},[avatar,...Object.values(images),...channels.map(c=>c.buffer)].filter(Boolean));
       });
     } finally {worker.terminate();URL.revokeObjectURL(url);}
   };

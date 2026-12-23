@@ -1,7 +1,7 @@
 window.Audio3D.installDirector = function (ns) {
   'use strict';
   const clamp = n => Math.max(0, Math.min(1,n));
-  ns.chapters = ['Вступление','Куплет','Припев','Дроп','Автобус','Финал'];
+  ns.chapters = ['Вступление','Куплет','Припев','Дроп','Куплет 2','Финал'];
   ns.quotes = [
     'Ни один человек не может долго быть двуликим: иметь одно лицо для себя, а другое — для толпы. В конце концов он сам перестанет понимать, какое из них подлинное.',
     'Иногда, чтобы услышать себя, достаточно пропустить последний автобус.',
@@ -142,11 +142,44 @@ window.Audio3D.installDirector = function (ns) {
     c.restore();
   }
 
+  // Карта ночи. Группы соответствуют шести границам анализа песни.
+  const routes = {
+    melancholy: [['desk','stairs'],['door','sky'],['store','bus'],['train','roof'],['bridge','kitchen','bath'],['dawn']],
+    nostalgia: [['desk','stairs'],['door','sky'],['store','bus'],['train','roof'],['bridge','kitchen','bath'],['dawn']],
+    alone: [['empty','stairs'],['door','store'],['diner','bus'],['train','bridge'],['roof','kitchen','desk'],['dawn']],
+    anger: [['desk','stairs'],['door','close'],['bridge','train'],['storm','run','storm'],['roof','bath'],['dawn']],
+    joy: [['desk','stairs'],['door','sky'],['bus','train'],['bridge','roof'],['diner','sky'],['dawn']],
+    fear: [['desk','stairs'],['door','anxiety'],['store','train'],['storm','anxiety'],['therapy','stairs','bath'],['dawn']]
+  };
+  const memories = {
+    melancholy:['phone','love','vacant'], nostalgia:['childhood','friends','family','love','phone','vacant'],
+    alone:['vacant','phone'], fear:['vacant'], joy:['friends','love'], anger:[]
+  };
+  ns.plan = function(cuts,duration,mood){
+    const scenes=[];
+    const flash=memories[mood];
+    let memoryIndex=0;
+    routes[mood].forEach((group,i)=>{
+      const start=cuts[i], span=(cuts[i+1]??duration)-start;
+      const count=Math.max(1,Math.min(group.length,Math.floor(span/3)));
+      const length=span/count;
+      for(let j=0;j<count;j++){
+        const shot=group[j], at=start+j*length, end=at+length;
+        const recall=i<5 && shot!=='door' && length>=5 && memoryIndex<flash.length &&
+          (mood==='nostalgia'||(j===count-1 && i>0));
+        const cut=recall?end-Math.min(3,length*.33):end;
+        scenes.push({shot,at,end:cut});
+        if(recall)scenes.push({shot:flash[memoryIndex++],at:cut,end,memory:true});
+      }
+    });
+    return scenes;
+  };
+
   ns.renderClip=function(c,w,h,time,duration,metrics,o,world,dt,build){
     const auto=o.worldType==='auto';
     const cuts=o.cuts || ns.defaultCuts(duration||60);
     const i=ns.chapterAt(cuts,time);
-    const part=clamp((time-cuts[i])/Math.max(.001,(cuts[i+1]??duration)-cuts[i]));
+    const part=clamp((time-cuts[i])/Math.max(.001,(cuts[i+1]??(duration||60))-cuts[i]));
     const [look,pace,tint]=looks[o.mood];
     const endStart=auto?cuts[5]:duration-Math.min(15,duration*.45);
     const fade=duration?clamp((time-endStart)/Math.max(.01,duration-endStart)):0;
@@ -154,15 +187,18 @@ window.Audio3D.installDirector = function (ns) {
     const t=time*o.speed*(auto?pace:1);
     const vanish=o.ending==='vanish'?1-clamp(fade*1.7-.18):1;
     c.save();
+    let warm=false,flash=0;
     if(auto || ns.moods.has(o.worldType)){
-      let shot=auto?['empty','door','close','storm','bus','dawn'][i]:o.worldType;
-      // Короткое воспоминание перед поездкой, выбранное настроением.
-      if(auto && i===3 && part>.68){
-        shot=({melancholy:'sky',nostalgia:'kitchen',alone:'diner',fear:'anxiety',joy:'dawn'})[o.mood] || shot;
+      const plan=auto?ns.plan(cuts,duration||60,o.mood):null;
+      const scene=auto?(plan.find(s=>time<s.end)||plan[plan.length-1]):null;
+      const shot=scene?.shot||o.worldType;
+      const elapsed=scene?time-scene.at:0;
+      const length=scene?Math.max(.001,scene.end-scene.at):1;
+      const camera=shot==='door'?clamp(elapsed/Math.min(2.8,length)):scene?clamp(elapsed/length):null;
+      if(scene?.memory){
+        warm=true;
+        flash=clamp(1-Math.min(elapsed,length-elapsed)/.22);
       }
-      // Дверь живёт только первые 2,8 секунды куплета, даже при длинной песне.
-      const progress=shot==='door'?clamp((time-cuts[i])/Math.min(2.8,Math.max(.001,cuts[i+1]-cuts[i]))):part;
-      const camera=shot==='sky' ? (auto?clamp((part-.68)/.32):null) : progress;
       ns.story(c,w,h,t,energy,shot,camera,vanish,metrics.beat,o.mood,o.shake);
     }else if(world){
       world.updateAndRender(dt,metrics,{...o,trackTime:duration?time:0,build,preview:!duration});
@@ -170,7 +206,11 @@ window.Audio3D.installDirector = function (ns) {
     }else{
       c.fillStyle="#090d14";c.fillRect(0,0,w,h);
     }
-    grade(c,w,h,time,metrics.beat,o.effect==='auto'?(auto?look:'none'):o.effect,auto?tint:null);
+    grade(c,w,h,time,metrics.beat,o.effect==='auto'?(warm?'film':auto?look:'none'):o.effect,warm?'#ffa551':auto?tint:null);
+    if(flash>0){
+      c.fillStyle='rgba(255,222,164,'+(.32*flash)+')';
+      c.fillRect(0,0,w,h);
+    }
     const transition=Math.max(part/.07,(time-cuts[i])/.35);
     if(auto && i && i!==3 && transition<1){
       c.fillStyle='rgba(6,9,16,'+(.78*(1-transition))+')';c.fillRect(0,0,w,h);
