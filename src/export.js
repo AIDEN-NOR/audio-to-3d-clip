@@ -82,6 +82,7 @@
     const avatar=await createImageBitmap(ns.doomer);
     const shots=o.worldType==='auto'?ns.plan(o.cuts,pcm.duration,o.mood).map(s=>s.shot):[o.worldType];
     const keys=new Set(shots.map(shot=>ns.atlasFor(shot)||({kitchen:'kitchenGuest',sky:'sky'})[shot]).filter(Boolean));
+    for(const key of ['night','past'])if(keys.has(key))keys.add(key+'Plate');
     const images={};
     for(const key of keys){
       signal.throwIfAborted();

@@ -297,7 +297,13 @@ window.Audio3D.installScenes = function (ns) {
       const g=c.createLinearGradient(0,0,0,720);
       g.addColorStop(0,'#efa68c88');g.addColorStop(.52,'#ffb87044');g.addColorStop(1,'#778fa454');
       rect(-650,0,1300,720,g);
-      glow(141,205,340,'#ffb265cc');glow(141,205,113,'#ffdf95');
+      const sunrise=p==null ? .5-.5*Math.cos(actorTime*.22) : p;
+      glow(141,240-120*sunrise,340,'#ffb265cc');glow(141,240-120*sunrise,113,'#ffdf95');
+      c.save();c.translate(-640,0);birds(c,actorTime,1280,98,17);c.restore();
+      const traffic=(actorTime*280)%1900-980;
+      rect(traffic,472,194,61,'#232a36');rect(traffic+18,448,118,36,'#232a36');
+      rect(traffic+29,451,94,23,'#916957');
+      glow(traffic+191,489,76,'#ffcd83bb');
       rect(-226,186,444,410,'#61919e36');
       for(const x of [-227,201])rect(x,183,12,447,'#1d2831');
       rect(-247,169,480,22,'#202938');
@@ -550,7 +556,8 @@ window.Audio3D.installScenes = function (ns) {
       rect(-650,30,1300,7,'#ebf7ff');
       glow(0,30,380,'#9cc8ff3b');
       for(let x=-530;x<600;x+=175) {
-        path('M'+x+' 35v42l-19 25h38l-19 -25',null,'#e1ab52',5);
+        pivot(c,x,35,.18*Math.sin(t*2.3+x*.002)+.05*Math.cos(t*5),
+          ()=>path('M'+x+' 35v42l-19 25h38l-19 -25',null,'#e1ab52',5));
         path('M'+(x-74)+' 650V387q0 -22 22 -22h104q22 0 22 22v263Z','#263e55','#111928',8);
         rect(x-60,398,120,8,'#977448');
       }
@@ -595,12 +602,17 @@ window.Audio3D.installScenes = function (ns) {
     const img=ns.sky;
     if(!img?.width){rect(0,0,w,h,'#101d30');return;}
     const pan=progress==null ? .5-.5*Math.cos(t*.32) : .5-.5*Math.cos(Math.PI*progress);
-    const scale=Math.max(w/img.width,h/img.height)*(1+.045*pan);
+    const scale=Math.max(w/img.width,h/img.height);
     const offset=w<h ? .1+.86*pan : pan;
     c.save();
     c.translate((w-img.width*scale)*offset,(h-img.height*scale)*.4);
     c.scale(scale,scale);
     c.drawImage(img,0,0);
+    birds(c,t,1672,244,23);
+    if((t+.6)%4.8<.16){
+      path('M371 461L419 447M460 437L485 444',null,'#fcfcfc',14);
+      path('M372 460Q396 460 419 447M461 439L485 444',null,'#211d26',3);
+    }
     glow(564,508,13+energy*9,'#ff712698');
     glow(1390,144,106+energy*26,'#eef5ff25');
     for(let i=0;i<36;i++){
@@ -620,6 +632,247 @@ window.Audio3D.installScenes = function (ns) {
     c.restore();
   }
 
+  // Части фигур заданы в локальных координатах иллюстрации 583 × 435.
+  // Вращение вокруг сустава оставляет неподвижными фон и точки опоры.
+  const masks=new Map();
+  function mask(data){
+    if(!masks.has(data))masks.set(data,new Path2D(data));
+    return masks.get(data);
+  }
+  function pivot(c,x,y,angle,paint){
+    c.save();
+    c.translate(x,y);
+    c.rotate(angle);
+    c.translate(-x,-y);
+    paint();
+    c.restore();
+  }
+
+  function birds(c,t,width,y,size){
+    const {path}=ink(c);
+    for(let i=0;i<7;i++){
+      const x=(t*size*8+i*size*3)%(width+size*10)-size*5;
+      const level=y+size*(Math.abs(i-3)*.65+Math.sin(t*1.1+i)*.45);
+      const flap=Math.sin(10*t+i*1.4)*size*.6;
+      c.save();c.translate(x,level);
+      path('M'+(-size)+' '+flap+'Q-3 -3 0 1Q3 -3 '+size+' '+flap,null,'#171f2b',size*.16);
+      c.restore();
+    }
+  }
+
+  function animatePlate(c,img,left,top,shot,t,energy){
+    const {path,glow,rect}=ink(c);
+    const sin=Math.sin, cos=Math.cos;
+    const breath=sin(t*1.8)+.22*sin(t*3.1);
+    const blink=(t+1.6)%4.4<.14;
+    const part=data=>{
+      c.save();c.clip(mask(data));
+      c.drawImage(img,left,top,583,435,0,0,583,435);
+      c.restore();
+    };
+    function smoke(x,y,wind){
+      glow(x,y,6+energy*8,'#ff7a3699');
+      for(let i=0;i<28;i++){
+        const a=(i/28+t*.33)%1;
+        glow(x+a*(wind+sin(8*a-t)*12),y-a*76,2+a*10,'rgba(217,222,230,'+.16*(1-a)+')');
+      }
+    }
+    function eyelid(x,y,len,tilt){
+      if(!blink)return;
+      pivot(c,x,y,tilt,()=>{
+        rect(x-len/2,y-3,len,6,'#dad8d4');
+        path('M'+(x-len/2)+' '+y+'q'+(len/2)+' 3 '+len+' 0',null,'#211d26',1.5);
+      });
+    }
+    if(shot==='stairs'){
+      // Человек переносит вес у лифта. Створки расходятся за его спиной.
+      const openness=Math.max(0,Math.min(1,1.8-2*cos(t*.85)));
+      c.save();c.clip(mask('M463 107L546 73V371L463 337Z'));
+      rect(460,60,90,320,'#1c1c1e');
+      rect(463,101,83,238,'#876544');
+      rect(470,122,67,180,'#49362e');
+      rect(464,115,82,6,'#ffedb9');
+      glow(501,129,105,'#ffd484a8');
+      for(const sign of [-1,1]){
+        const x=sign<0?459-42*openness:502+42*openness;
+        rect(x,60,43,330,'#254242');rect(x+1,60,2,330,'#102326');
+      }
+      c.restore();
+      glow(319,27,105+15*breath,'#ffb34160');
+      path('M230 362Q250 349 304 355L342 384L259 380Z','#060a1277');
+      part('M259 192L310 188L315 245L302 321L308 336L300 346L295 342L300 350L286 366L270 347L263 303L249 264Z');
+      pivot(c,280,204,.032*sin(t*1.5),()=>{
+        part('M257 124L264 107L298 106L313 123Q339 131 330 185L319 214L305 211L260 215L245 211Q226 185 242 145Z');
+        pivot(c,287,125,.09*sin(t*1.35),()=>{
+          part('M269 121L261 104Q260 74 289 80L306 96L323 96L322 101L308 104L304 114L297 120L298 132Z');
+          smoke(322,98,17);
+        });
+      });
+      return;
+    }
+    if(shot==='desk'){
+      pivot(c,201,356,.015*breath,()=>{
+        part('M115 402L146 324Q112 289 172 230L200 201L243 188L267 176L323 215L349 219L367 244L404 302L403 325L293 337L248 359L163 391Z');
+        pivot(c,285,207,.045*sin(t*1.14)-.035*energy,()=>{
+          part('M233 164Q234 101 293 98Q341 99 354 151L359 180L374 182L375 189L357 194L349 218L326 226L285 216L266 229L248 190Z');
+          eyelid(317,160,14,-.2);eyelid(342,157,10,-.2);
+          smoke(369,186,12);
+        });
+      });
+      part('M153 395L231 365L240 366L241 348L255 346L258 334L309 332L308 394L287 401L156 411Z');
+      c.save();c.clip(mask('M503 169L524 158L501 299L487 291Z'));
+      for(let j=0;j<20;j++)rect(475,155+(j*9+t*42)%150,42,2,'#eafaff9a');
+      c.restore();
+      glow(501,228,184,'rgba(91,192,255,'+(.18+energy*.14+.06*sin(t*6))+')');
+      return;
+    }
+    if(shot==='store'){
+      pivot(c,278,402,.025*sin(t*1.46),()=>{
+        part('M226 435L227 377L197 319L192 241L202 176L215 154L243 143L250 125L304 120L327 148L361 178L374 295L370 330L344 355L352 435Z');
+        pivot(c,275,136,.10*sin(t*.97),()=>{
+          part('M248 118Q222 65 270 52Q309 43 325 80L331 91L343 91L343 98L330 102L321 120L294 135L297 150L264 142Z');
+          smoke(340,95,14);
+        });
+      });
+      // Тележка другого покупателя проезжает поперёк прохода.
+      const cart=(t*139)%1400-420;
+      c.save();c.translate(cart,259);
+      path('M-65 -7H-32L-9 74H139L158 8H-27',null,'#607684',5);
+      path('M-64 -7h32',null,'#942e27',8);
+      for(let i=0;i<12;i++)path('M'+(i*15-19)+' 11l'+(9-i*2)+' 59',null,'#93a9b5',1.6);
+      for(let i=0;i<4;i++)rect(-17+i*4,18+i*14,169-i*7,2,'#728fa0');
+      c.restore();
+      return;
+    }
+    if(shot==='train'){
+      const lean=.032*sin(t*2.7)+.018*sin(t*6.6);
+      function passenger(){
+        pivot(c,282,382,lean,()=>{
+          part('M171 406Q140 300 181 246L201 226L219 205L240 184L298 203L321 218L357 270L409 357L461 377L479 435L216 435Z');
+          pivot(c,270,205,.065*sin(t*1.1)+lean,()=>{
+            part('M212 163Q185 112 239 89Q289 76 311 126L325 141L336 140L337 147L328 152L319 174L291 186L289 219L252 209L238 185Z');
+            eyelid(283,139,14,-.25);smoke(333,144,14);
+          });
+        });
+      }
+      c.save();c.globalAlpha=.26;c.translate(356,48);c.scale(-.78,.78);passenger();c.restore();
+      passenger();
+      part('M71 435Q74 398 110 399L415 399Q458 400 467 435Z');
+      const lamp=(t*540)%1700-310;
+      glow(lamp,170,215,'#ffd2984d');
+      return;
+    }
+    if(shot==='roof'){
+      birds(c,t,583,91,6);
+      for(let j=0;j<28;j++){
+        const x=90+(j*73)%480;
+        glow(x,220+(j*11)%42,5,'rgba(255,176,90,'+(.25+.22*sin(t*2+j))+')');
+      }
+      part('M228 268L283 265L289 334L284 361L300 368L293 372L267 371L255 303L243 361L257 370L229 373L221 362Z');
+      pivot(c,254,273,.038*sin(t*1.2),()=>{
+        part('M222 268L216 196L227 173L238 165L270 162L285 184L291 234L280 267L284 277L225 279Z');
+        pivot(c,254,166,.105*sin(t*.92),()=>{
+          part('M233 152Q226 129 250 129Q270 126 271 143L281 142L281 149L270 150L263 162L265 169L236 169Z');
+          smoke(279,145,54);
+        });
+        path('M232 166Q250 173 274 163L'+(312+11*sin(t*5))+' '+(170+9*sin(t*4))+'Q299 190 265 177L238 179Z','#262738','#11131c',1);
+      });
+      return;
+    }
+    if(shot==='bridge'){
+      for(let j=0;j<4;j++){
+        const x=(t*(48+j*4)+j*149)%622-25;
+        rect(x,207,18,5,'#101722');rect(x+13,208,6,2,'#ffdb98');
+        glow(x+18,209,11,'#ffdfaaab');
+        for(let i=0;i<15;i++)rect(x+sin(i+t*7)*4,244+i*2,4+i%6,1,'#ffcc754a');
+      }
+      part('M31 435L39 354L46 294L99 215L120 173L147 160L171 158L209 172L228 212L260 236Q271 265 247 279L213 298L201 364L216 435Z');
+      pivot(c,190,173,.083*sin(t*.92),()=>{
+        part('M151 167Q127 136 162 113Q198 91 233 136L247 157L263 158L262 166L240 166L234 183L194 185Z');
+        smoke(259,162,28);
+      });
+      return;
+    }
+    if(shot==='childhood'){
+      // Баллистика мяча и прыжка синхронизирована в момент удара головой.
+      const u=(t/2.6)%1;
+      const jump=Math.max(0,1-((u-.5)/.105)**2);
+      c.save();c.translate(0,12-19*jump);
+      part('M243 180Q233 153 261 140Q282 126 302 162L295 188L313 203L321 239L344 258L343 270L321 262L350 302L329 363L360 374L358 383L309 400L312 365L323 311L314 307L302 332L255 375L270 401L247 396L229 380L284 318L268 290L257 275L260 233L240 276L222 279L239 235L268 189Z');
+      c.restore();
+      const f=Math.abs(u-.5)*2;
+      const x=272+Math.sin((u-.5)*Math.PI)*375;
+      const y=108-380*f+557*f*f;
+      c.save();c.translate(x,y);c.rotate(t*4);
+      c.beginPath();c.arc(0,0,20,0,Math.PI*2);c.clip();
+      c.drawImage(img,left+296,top+81,44,44,-21,-21,42,42);
+      c.restore();
+      return;
+    }
+    if(shot==='vacant'){
+      // Полупрозрачная занавеска закреплена на карнизе. Амплитуда
+      // порыва растёт к свободному краю, складки отстают по фазе.
+      for(let j=0;j<13;j++){
+        const a=19+j*8, b=36+j*10+12*sin(t*1.6+j*.4);
+        const d=76+j*13+(42+19*sin(t*.71))*sin(t*1.65-j*.1);
+        const y=260+j*4+10*cos(t*1.65-j*.1);
+        path('M'+a+' 0Q'+b+' 178 '+d+' '+y+'l17 -2Q'+(b+11)+' 170 '+(a+10)+' 0Z',
+          j%2?'#fff5d79e':'#ffedd075','#fff2c985',1.2);
+      }
+      glow(126+32*sin(t*1.63),184,210,'#ffecac55');
+      return;
+    }
+    if(shot==='phone'){
+      const hand=.026*sin(1.43*t)+.012*sin(t*3);
+      c.save();c.translate(0,4*breath);pivot(c,300,416,hand,()=>{
+        part('M-3 445L0 164L19 170L87 225L103 183L143 150L177 156L168 60Q164 11 213 6L365 0Q425 -3 430 44L441 137L486 183L521 222L583 331L583 445Z');
+        c.save();c.clip(mask('M198 83L380 64L397 272L211 287Z'));
+        const glint=(t*107)%820-250;
+        path('M'+glint+' 300l110 -282h36l-110 282Z','#ffffff21');c.restore();
+      });c.restore();
+      return;
+    }
+    // Лица и плечи отделены от неподвижных рук и предметов на столе.
+    function portrait(points,neckX,neckY,angle){
+      pivot(c,neckX,neckY,angle,()=>part(points));
+    }
+    if(shot==='love'){
+      part('M0 435V151H146L166 159L192 186L234 167L278 193L303 176L342 182L384 165L465 215L583 239V435Z');
+      portrait('M163 145Q139 105 170 68Q209 30 249 65Q282 93 251 147L238 176L215 172L181 196L153 170Z',188,176,.075*sin(t*.94));
+      portrait('M273 202L267 150Q266 92 326 83Q378 75 406 115Q444 155 407 174L381 213L335 208Z',359,196,-.068*sin(t*.94+.5));
+      for(let i=0;i<12;i++){
+        const x=(t*26+i*59)%680-48,y=(t*39+i*81)%455;
+        pivot(c,x,y,t*3+i,()=>path('M'+x+' '+y+'q-8 -7 -12 0q8 6 12 0','#cc7322ba'));
+      }
+      return;
+    }
+    if(shot==='friends'){
+      part('M0 435V117L152 100L192 119L236 99L269 99L306 115L336 103L386 117L414 135L435 109L583 130V435Z');
+      portrait('M161 104Q155 75 184 53Q215 35 226 76L212 112L187 139L165 123Z',190,115,.075*sin(t*3.1));
+      portrait('M254 101Q243 70 274 52Q309 34 325 92L314 119L291 130Z',289,115,.09*sin(t*3.1+.65));
+      portrait('M379 108Q365 82 390 67Q430 46 449 86L437 125L420 149L399 135Z',414,122,.065*sin(t*3.1+1.6));
+      const strum=.11*sin(10*t);
+      portrait('M69 145L93 127L151 174L144 194L126 192L94 173Z',97,153,strum);
+      portrait('M344 184L363 157L430 189L442 201L423 212L392 195Z',370,178,-strum);
+      return;
+    }
+    if(shot==='family'){
+      part('M0 435V159L56 160L115 183L143 168L202 169L241 186L274 175L321 180L353 209L415 188L469 199L527 214L583 198V435Z');
+      portrait('M46 162Q43 93 89 87Q146 85 155 153L132 185L93 201Z',92,182,.07*sin(2*t));
+      portrait('M195 154Q177 112 231 88Q286 82 288 160L278 178L252 174L242 203L204 187Z',228,176,.08*sin(t*1.6));
+      portrait('M314 179Q306 116 360 110Q425 108 424 184L401 212L369 242L346 222Z',367,206,.06*cos(t*2.7));
+      portrait('M461 183Q480 133 536 146Q581 154 583 223L536 248L503 270L478 225Z',516,218,.04*sin(2*t));
+      for(let j=0;j<38;j++){
+        const x=278+sin(j*3.6)*(12+j*1.7), y=14+j*2.45;
+        glow(x,y,5+4*sin(3*t+j),j%2?'#ffe996ca':'#ff663699');
+      }
+      for(let i=0;i<16;i++){
+        const a=t%1,angle=i*Math.PI/8;
+        glow(520+22*a*cos(angle),73+21*a*sin(angle)+6*a*a,3,'#fffada');
+      }
+    }
+  }
+
   const night=['desk','stairs','store','train','roof','bridge'];
   const past=['childhood','love','friends','family','vacant','phone'];
   ns.atlasFor=shot=>night.includes(shot)?'night':past.includes(shot)?'past':null;
@@ -634,28 +887,23 @@ window.Audio3D.installScenes = function (ns) {
     const idx=(memory?past:night).indexOf(shot);
     const left=idx%2*591+4, top=Math.floor(idx/2)*443+4;
     const pan=progress == null ? .5-.5*Math.cos(t*.25) : progress;
-    const zoom=1+.065*pan;
-    const scale=Math.max(w/583,h/435)*zoom;
+    const scale=Math.max(w/583,h/435);
     const focus=memory?[.54,.48,.5,.51,.5,.49][idx]:[.53,.5,.5,.46,.44,.36][idx];
-    const travel=memory?[.32,.04,.48,.29,.45,.05][idx]:.24;
-    const offsetX=focus+(pan-.5)*travel;
+    const offsetX=focus;
     const offsetY=memory?[.36,.18,.23,.36,.48,.36][idx]:[.35,.18,.25,.32,.38,.43][idx];
     c.save();
     c.translate((w-583*scale)*offsetX,(h-435*scale)*offsetY);
     c.scale(scale,scale);
-    c.drawImage(image,left,top,583,435,0,0,583,435);
+    const plate=ns[ns.atlasFor(shot)+'Plate'];
+    if(plate?.width){
+      c.drawImage(plate,left,top,583,435,0,0,583,435);
+      animatePlate(c,image,left,top,shot,t,energy);
+    }else c.drawImage(image,left,top,583,435,0,0,583,435);
     if(memory){
       glow(80+pan*400,24,280,'#ffb84f26');
       c.fillStyle='#ffebb486';
       for(let i=0;i<80;i++)c.fillRect((i*93+t*7)%583,(i*151+435-t*9%435)%435,1,1);
     }else{
-      const ember={desk:[369,186],stairs:[322,98],store:[340,95],train:[333,144],roof:[279,145],bridge:[259,162]}[shot];
-      glow(...ember,6+energy*6,'#ff7a3655');
-      for(let i=0;i<25;i++){
-        const a=(i/25+t*.33)%1;
-        glow(ember[0]+a*(17+Math.sin(8*a-t)*12),ember[1]-a*76,2+a*10,'rgba(217,222,230,'+.1*(1-a)+')');
-      }
-      if(shot==='desk')glow(503,247,153,'rgba(90,183,255,'+(.1+.15*energy)+')');
       if(shot==='stairs'||shot==='store'){
         const flicker=Math.sin(t*7)+Math.sin(t*3.1);
         rect(0,0,583,435,flicker>1.82?'#0312274d':'#08102508');
@@ -740,14 +988,14 @@ window.Audio3D.installScenes = function (ns) {
       return;
     }
     c.save();
-    const zoom=shot==='close'?1.06+p*.52+energy*.05:shot==='storm'?1.28:1;
+    const framing=shot==='close'?1.32:shot==='storm'?1.28:1;
     const anchorY=shot==='storm'?.12:.07;
     c.translate(w*.5,h*anchorY);
     if(shot==='storm'){
       c.rotate(-.024-shake*beat*.012);
       c.scale(-1,1);
     }
-    c.scale(zoom,zoom);c.translate(-w*.5,-h*anchorY);
+    c.scale(framing,framing);c.translate(-w*.5,-h*anchorY);
     drawYard(c,w,h,t,energy,0,{shot,p,alpha,beat,mood});
     c.restore();
     if(shot==='storm' && p<.17){
