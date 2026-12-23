@@ -256,9 +256,9 @@ body {
 #chapters button {background:var(--surface-2);color:#bac9d8;border:0;border-top:2px solid #35475b;font:inherit;font-size:12px;padding:8px 2px;cursor:pointer}
 #chapters button.active {color:var(--accent);border-color:currentColor;background:#102e43}
 .export-grid {display:grid;grid-template-columns:1fr 1.18fr 1.38fr;gap:6px}
-.export-grid select,textarea {background:var(--surface-2);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:7px;min-width:0;font:inherit}
+.export-grid select {background:var(--surface-2);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:7px;min-width:0;font:inherit}
 .sidebar > * {flex-shrink:0}
-#exportStatus,#selectedQuote {font-size:12px;color:#b5c5d6;overflow-wrap:anywhere}
+#exportStatus,#finaleNote {font-size:12px;color:#b5c5d6;overflow-wrap:anywhere}
 #download {color:var(--accent)}
 #progress {width:100%;accent-color:var(--accent)}
 @media(max-width:900px){

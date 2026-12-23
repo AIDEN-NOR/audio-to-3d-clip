@@ -68,6 +68,7 @@ window.Audio3D = window.Audio3D || {};
       this.liveHits = [];
       this.bassMap = null;
       this.analysis = null;
+      this.finale = {ending:'vanish'};
       this.pending = this.mapBass(file, this._objectUrl);
     }
 
@@ -104,6 +105,7 @@ window.Audio3D = window.Audio3D || {};
           avg += .16*(level-avg);
         }
         this.bassMap = hits;
+        if(ns.chooseFinale)this.finale=ns.chooseFinale(frames);
         if (ns.structure) this.analysis = {frames,hits,cuts:ns.structure(frames,samples.length/pcm.sampleRate)};
       } catch {
         // При отсутствии офлайн-декодера используем живой анализатор.
@@ -133,6 +135,7 @@ window.Audio3D = window.Audio3D || {};
       }
       this.stopDemo();
       this.analysis = null;
+      this.finale = {ending:'quote', text:ns.quotes?.[0]};
       this.mode = 'demo';
       this.demoStep = 0;
       this.demoElapsed = 0;

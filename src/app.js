@@ -60,30 +60,16 @@
   }
 
   let sourceFile, job, downloadUrl;
-  const classic = 'Ни один человек не может долго быть двуликим: иметь одно лицо для себя, а другое — для толпы. В конце концов он сам перестанет понимать, какое из них подлинное.';
-  let randomQuote;
-  function shuffle() {
-    const pool=ns.quotes.filter(q=>q!==randomQuote);
-    randomQuote=pool[Math.floor(Math.random()*pool.length)];
-    $('selectedQuote').textContent=randomQuote;
-  }
   function settings(){
-    const ending=$('ending').value;
-    const text=ending==='custom'?$('customText').value.trim():ending==='random'?randomQuote:classic;
-    return {...opts,ending,text,mood:$('mood').value,effect:$('effect').value,cuts:engine.analysis?.cuts};
+    return {...opts,...engine.finale,mood:$('mood').value,effect:$('effect').value,cuts:engine.analysis?.cuts};
   }
 
   function syncControls() {
-    const ending=$('ending').value;
-    $('customText').hidden=ending!=='custom';
-    $('shuffle').hidden=$('selectedQuote').hidden=ending!=='random';
-    audioEl.loop=ending==='loop';
     $('chapters').hidden=opts.worldType!=='auto';
     $('paletteSelect').parentElement.hidden=ns.moods.has(opts.worldType);
     $('mood').parentElement.hidden=opts.worldType!=='auto';
     $('effect').options[0].textContent=opts.worldType==='auto'?'По настроению':'Оригинал';
     $('shakeSlider').parentElement.hidden=ns.moods.has(opts.worldType)&&opts.worldType!=='auto';
-    $('ending').querySelector('[value=vanish]').textContent=['auto','yard'].includes(opts.worldType)?'Исчезновение героя':'Уход в темноту';
   }
 
   function timeline(time,duration){
@@ -115,6 +101,7 @@
       job.signal.throwIfAborted();
       if(!engine.analysis)throw Error('Не удалось декодировать файл. Попробуйте обычную запись.');
       config.cuts=engine.analysis.cuts;
+      Object.assign(config,engine.finale);
       const blob=await ns.exportClip(file,engine.analysis,config,resolution,n=>{
         $('progress').value=n;
         status.textContent='Рендер · '+n+'% · Не закрывайте вкладку';
@@ -236,7 +223,6 @@
     if(downloadUrl)URL.revokeObjectURL(downloadUrl);
     $('download').hidden=true;
     sourceFile=file;
-    shuffle();
     engine.loadFile(file);
     $('exportBtn').disabled=false;
     $('exportStatus').textContent='Анализируем музыку…';
@@ -316,7 +302,6 @@
 
     $('worldSelect').addEventListener('change', (e) => {
       opts.worldType = e.target.value;
-      if(!['auto','yard'].includes(opts.worldType) && $('ending').value==='classic')$('ending').value='none';
       syncControls();
       const mood = ns.moods.has(opts.worldType);
       $('paletteSelect').disabled = mood;
@@ -369,10 +354,7 @@
     });
   }
 
-  shuffle();
   syncControls();
-  $('shuffle').onclick=shuffle;
-  $('ending').onchange=syncControls;
   $('exportBtn').onclick=exportAll;
   ns.chapters.forEach((name,i)=>{
     const button=document.createElement('button');

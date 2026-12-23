@@ -3,12 +3,40 @@ window.Audio3D.installDirector = function (ns) {
   const clamp = n => Math.max(0, Math.min(1,n));
   ns.chapters = ['Вступление','Куплет','Припев','Дроп','Автобус','Финал'];
   ns.quotes = [
+    'Ни один человек не может долго быть двуликим: иметь одно лицо для себя, а другое — для толпы. В конце концов он сам перестанет понимать, какое из них подлинное.',
     'Иногда, чтобы услышать себя, достаточно пропустить последний автобус.',
     'Мы помним не дорогу домой, а свет в окне, где нас ждали.',
     'У каждого окна своя ночь. Рассвет у нас общий.',
     'Иногда тишина — это ответ, который мы слишком долго перебивали.',
     'Время не стирает следы. Оно учит нас идти дальше.'
   ];
+  // Псевдослучайный выбор по отсчётам песни. Повторный запуск,
+  // название файла и настройки сцены не влияют на результат.
+  ns.chooseFinale = function(frames) {
+    let seed = 2166136261;
+    const span = Math.min(320, Math.floor(frames.length / 3));
+    let before=0, tail=0, beats=0;
+    frames.forEach(([bass,mid,high,hit],i)=>{
+      for(const value of [bass,mid,high,hit]){
+        seed = Math.imul(seed ^ Math.round(value*255), 16777619);
+      }
+      const energy = .45*bass + .4*mid + .15*high;
+      if(i>=frames.length-span){tail+=energy;beats+=hit;}
+      else if(i>=frames.length-2*span)before+=energy;
+    });
+    function random(){
+      seed = (Math.imul(seed,1664525)+1013904223)>>>0;
+      return seed/4294967296;
+    }
+    const quiet = tail < before*.64 || tail < span*.12;
+    const strong = beats*40 >= span*1.35 || tail>before*1.3;
+    const chance = quiet ? .76 : strong ? .26 : .52;
+    if(random()<chance){
+      return {ending:'quote', text:ns.quotes[Math.floor(random()*ns.quotes.length)]};
+    }
+    return {ending:random()<(strong && !quiet ? .32 : .74)?'vanish':'blackout'};
+  };
+
   // Один отсчёт на 25 мс. Поиск музыкальных границ в непересекающихся
   // окнах сохраняет порядок истории даже на коротких записях.
   ns.structure = (frames, duration) => {
@@ -129,7 +157,7 @@ window.Audio3D.installDirector = function (ns) {
     if(auto || ns.moods.has(o.worldType)){
       let shot=auto?['empty','door','close','storm','bus','dawn'][i]:o.worldType;
       // Короткое воспоминание перед поездкой, выбранное настроением.
-      if(auto && i===3 && part>.68 && o.ending!=='loop'){
+      if(auto && i===3 && part>.68){
         shot=({nostalgia:'kitchen',alone:'diner',fear:'anxiety',joy:'dawn'})[o.mood] || shot;
       }
       ns.story(c,w,h,t,energy,shot,part,vanish,metrics.beat,o.mood,o.shake);
@@ -146,11 +174,11 @@ window.Audio3D.installDirector = function (ns) {
     if(o.ending==='vanish' && fade>.7){
       c.fillStyle='rgba(0,0,0,'+clamp((fade-.7)/.3)+')';c.fillRect(0,0,w,h);
     }
-    if(o.ending==='loop' && duration){
-      const edge=clamp(Math.min(time,duration-time)/Math.min(.5,duration*.1));
+    if(o.ending==='blackout' && fade>.9){
+      const edge=1-clamp((fade-.9)*10);
       c.fillStyle='rgba(0,0,0,'+(1-edge)+')';c.fillRect(0,0,w,h);
     }
-    if(fade && ['random','custom','classic'].includes(o.ending)){
+    if(fade && o.ending==='quote'){
       caption(c,w,h,o.text,clamp(fade*7));
     }
     c.restore();
