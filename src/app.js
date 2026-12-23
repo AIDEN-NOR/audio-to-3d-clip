@@ -62,7 +62,7 @@
   }
 
   function drawOverlays(metrics) {
-    const pal = opts.worldType === 'yard'
+    const pal = ns.moods.has(opts.worldType)
       ? { cssPrimary: '#bbccde', cssSecondary: '#ffcb97' }
       : world ? world.getPalette() : { cssPrimary: '#38bdf8', cssSecondary: '#f43f5e' };
 
@@ -129,9 +129,9 @@
     $('mMid').style.setProperty('--lvl', Math.round(metrics.mid * 100) + '%');
     $('mHigh').style.setProperty('--lvl', Math.round(metrics.high * 100) + '%');
 
-    if (opts.worldType === 'yard') {
+    if (ns.moods.has(opts.worldType)) {
       const time = engine.mode === 'none' ? ts / 1000 : engine.getCurrentTime();
-      ns.drawYard(ctx, width, height, time * opts.speed, metrics.bass * opts.react);
+      ns.drawMood(ctx, width, height, time * opts.speed, metrics.bass * opts.react, opts.worldType);
     } else if (world) {
       // Даже на паузе мир плавно дышит, чтобы экран был живым
       const effSpeed = engine.isPlaying() ? opts.speed : opts.speed * 0.22;
@@ -149,10 +149,7 @@
       ctx.fillRect(0, 0, width, height);
     }
 
-    if (opts.worldType === 'city') {
-      ns.drawFinale(ctx, width, height, engine.getCurrentTime(), engine.getDuration());
-    }
-    drawOverlays(metrics);
+    if (opts.worldType !== 'portrait') drawOverlays(metrics);
 
     // Обновление таймлайна
     const cur = engine.getCurrentTime();
@@ -307,10 +304,10 @@
 
     $('worldSelect').addEventListener('change', (e) => {
       opts.worldType = e.target.value;
-      const yard = opts.worldType === 'yard';
-      $('paletteSelect').disabled = yard;
-      $('stageHint').style.display = yard || engine.mode !== 'none' ? 'none' : '';
-      if (world && !yard) world.setWorld(opts.worldType);
+      const mood = ns.moods.has(opts.worldType);
+      $('paletteSelect').disabled = mood;
+      $('stageHint').style.display = mood || engine.mode !== 'none' ? 'none' : '';
+      if (world && !mood) world.setWorld(opts.worldType);
     });
 
     $('paletteSelect').addEventListener('change', (e) => {
