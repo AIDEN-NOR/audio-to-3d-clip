@@ -160,7 +160,9 @@ window.Audio3D.installDirector = function (ns) {
       if(auto && i===3 && part>.68){
         shot=({nostalgia:'kitchen',alone:'diner',fear:'anxiety',joy:'dawn'})[o.mood] || shot;
       }
-      ns.story(c,w,h,t,energy,shot,part,vanish,metrics.beat,o.mood,o.shake);
+      // Дверь живёт только первые 2,8 секунды куплета, даже при длинной песне.
+      const progress=shot==='door'?clamp((time-cuts[i])/Math.min(2.8,Math.max(.001,cuts[i+1]-cuts[i]))):part;
+      ns.story(c,w,h,t,energy,shot,progress,vanish,metrics.beat,o.mood,o.shake);
     }else if(world){
       world.updateAndRender(dt,metrics,{...o,trackTime:duration?time:0,build,preview:!duration});
       c.drawImage(world.getCanvas(),0,0,w,h);
@@ -168,8 +170,9 @@ window.Audio3D.installDirector = function (ns) {
       c.fillStyle="#090d14";c.fillRect(0,0,w,h);
     }
     grade(c,w,h,time,metrics.beat,o.effect==='auto'?(auto?look:'none'):o.effect,auto?tint:null);
-    if(auto && i && i!==3 && part<.07){
-      c.fillStyle='rgba(6,9,16,'+(.78*(1-part/.07))+')';c.fillRect(0,0,w,h);
+    const transition=Math.max(part/.07,(time-cuts[i])/.35);
+    if(auto && i && i!==3 && transition<1){
+      c.fillStyle='rgba(6,9,16,'+(.78*(1-transition))+')';c.fillRect(0,0,w,h);
     }
     if(o.ending==='vanish' && fade>.7){
       c.fillStyle='rgba(0,0,0,'+clamp((fade-.7)/.3)+')';c.fillRect(0,0,w,h);

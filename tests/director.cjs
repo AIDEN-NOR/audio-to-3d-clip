@@ -40,3 +40,19 @@ for(let n=0;n<100;n++){
 }
 assert(quiet.filter(x=>x==='quote').length>loud.filter(x=>x==='quote').length);
 assert.deepEqual(new Set([...quiet,...loud]),new Set(['vanish','blackout','quote']));
+
+// Long verses, playback speed, and seeking must not extend the doorway shot.
+const story=api.story;
+function doorway(seconds,verse,speed){
+  let progress;
+  api.story=(c,w,h,t,e,shot,p)=>{assert.equal(shot,'door');progress=p;};
+  api.renderClip(ctx,1280,720,10+seconds,180,{beat:0,bass:0},
+    {...options,speed,cuts:[0,10,10+verse,100,130,165]});
+  api.story=story;
+  return progress;
+}
+assert.equal(doorway(10,60,.3),1);
+assert.equal(doorway(2.81,60,2.4),1);
+assert(Math.abs(doorway(1.4,60,1)-.5)<1e-6);
+assert.equal(doorway(.5,1,1),.5);
+assert.equal(doorway(0,60,1),0);

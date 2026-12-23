@@ -145,12 +145,13 @@ window.Audio3D.installScenes = function (ns) {
     c.restore();
   }
 
-  function drawWalkingDoomer(c,x,y,t,energy,reflection) {
+  function drawWalkingDoomer(c,x,y,t,energy,reflection,scale=1) {
     const {path,glow}=ink(c);
     const step=t*5.25;
     const bob=8*Math.cos(step*2);
     c.save();
     c.translate(x,y);
+    c.scale(scale,scale);
     if(reflection) {
       c.globalAlpha*=.32;
       c.scale(1,-.38);
@@ -200,7 +201,15 @@ window.Audio3D.installScenes = function (ns) {
   let skyline;
   function drawYard(c, w, h, t, energy, fade, options={}) {
     const {shot='yard',p=0,alpha=1}=options;
-    const visibility=shot==='empty'?0:shot==='door'?Math.min(1,p*6)*alpha:alpha;
+    const exiting=shot==='door' && p<1;
+    const ease=(a,b)=>{
+      const x=Math.max(0,Math.min(1,(p-a)/(b-a)));
+      return x*x*(3-2*x);
+    };
+    const stepOut=exiting?ease(.18,.61):1;
+    const opening=exiting?ease(.02,.23)*(1-ease(.53,.73)):0;
+    const visibility=shot==='empty'?0:alpha;
+    const size=.68+.32*stepOut;
     if(shot==='dawn')t=0;
     skyline ||= street();
     c.save();
@@ -230,8 +239,11 @@ window.Audio3D.installScenes = function (ns) {
 
     // Мокрые лужи и отражения ночных панелек + идущего думера
     const puddleShift = -((t * 68) % 640);
-    const doomerX = (shot==="door" ? -80*(1-p) : 0) + (w<h ? 0 : -95 - fade*222) + Math.sin(t * 0.35) * 22;
-    const doomerGroundY = 636;
+    const startX=w<h?-55:-220;
+    const streetX=(w<h ? 0 : -95 - fade*222) + Math.sin(t * .35) * 22;
+    const doomerX=startX+(streetX-startX)*stepOut;
+    const doomerGroundY=605+31*stepOut;
+    const door=startX-(w<h?340:640)*ease(.41,1);
 
     c.save();
     const water = new Path2D(
@@ -251,8 +263,8 @@ window.Audio3D.installScenes = function (ns) {
       rect(reflLampX - 10, y, 20 + 10 * Math.sin(y), 2, '#e0954266');
     }
     // Отражение идущего думера в луже
-    c.globalAlpha=visibility;
-    if(visibility) drawWalkingDoomer(c, doomerX, doomerGroundY + 6, t, energy, true);
+    c.globalAlpha=visibility*stepOut;
+    if(visibility && stepOut) drawWalkingDoomer(c, doomerX, doomerGroundY + 6, t, energy, true,size);
 
     // Капли дождя по лужам
     c.strokeStyle = '#8fa9bf55';
@@ -267,15 +279,16 @@ window.Audio3D.installScenes = function (ns) {
     }
     c.restore();
 
-    if(shot==='door'){
-      const door=doomerX-310*p;
+    if(exiting){
       rect(door-137,86,274,542,"#29303a");
       rect(door-156,80,312,17,"#12151c");
       rect(door-45,100,90,11,"#ffdfaf");
       rect(door-108,128,216,509,'#151921');
       rect(door-87,158,174,466,'#e6ae67');
-      glow(door,242,242,'#ffb34e63');
-      rect(door-87,158,172*Math.max(0,1-p*4),466,'#384449');
+      glow(door,242,242,'rgba(255,179,78,'+(.38*opening)+')');
+      const panel=174*(1-opening);
+      rect(door-87,158,panel,466,'#384449');
+      if(panel>20)rect(door-105+panel,372,12,5,'#c4b391');
       for(let j=0;j<3;j++)rect(door-114-j*8,609+j*10,228+j*16,10,'#474e53');
     }
     if(shot==='dawn'){
@@ -294,7 +307,13 @@ window.Audio3D.installScenes = function (ns) {
     }
     c.save();
     c.globalAlpha=visibility;
-    drawWalkingDoomer(c, doomerX, doomerGroundY, shot==='dawn'?0:t, energy, false);
+    if(exiting && p<.23){
+      // Видна только та часть фигуры, которую уже открыла створка.
+      c.beginPath();
+      c.rect(door+87-174*opening,158,174*opening,466);
+      c.clip();
+    }
+    drawWalkingDoomer(c, doomerX, doomerGroundY, shot==='dawn'?0:t, energy, false,size);
     c.restore();
     if(shot!=='dawn'){
       c.save();
