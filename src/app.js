@@ -68,7 +68,8 @@
 
     if (ns.moods.has(opts.worldType)) {
       const time = engine.mode === 'none' ? ts / 1000 : engine.getCurrentTime();
-      ns.drawMood(ctx, width, height, time * opts.speed, metrics.bass * opts.react, opts.worldType);
+      ns.drawMood(ctx, width, height, time * opts.speed, metrics.bass * opts.react, opts.worldType,
+        time, $('quoteEnabled').checked ? engine.getDuration() : 0);
     } else if (world) {
       // Даже на паузе мир плавно дышит, чтобы экран был живым
       const effSpeed = engine.isPlaying() ? opts.speed : opts.speed * 0.22;
@@ -237,6 +238,7 @@
 
     $('worldSelect').addEventListener('change', (e) => {
       opts.worldType = e.target.value;
+      $('quoteOption').hidden = opts.worldType !== 'yard';
       const mood = ns.moods.has(opts.worldType);
       $('paletteSelect').disabled = mood;
       $('stageHint').style.display = mood || engine.mode !== 'none' ? 'none' : '';

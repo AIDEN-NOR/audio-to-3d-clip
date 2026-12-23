@@ -198,7 +198,7 @@
   }
 
   let skyline;
-  function drawYard(c, w, h, t, energy) {
+  function drawYard(c, w, h, t, energy, fade) {
     skyline ||= street();
     c.save();
     c.translate(w / 2, 0);
@@ -227,7 +227,7 @@
 
     // Мокрые лужи и отражения ночных панелек + идущего думера
     const puddleShift = -((t * 68) % 640);
-    const doomerX = (w<h ? 0 : -95) + Math.sin(t * 0.35) * 22;
+    const doomerX = (w<h ? 0 : -95 - fade*222) + Math.sin(t * 0.35) * 22;
     const doomerGroundY = 636;
 
     c.save();
@@ -434,9 +434,58 @@
     c.restore();
   }
 
+  function quote(c,w,h,fade) {
+    const vertical = w < h;
+    const lines = vertical ? [
+      'Ни один человек не может',
+      'долго быть двуликим:',
+      'иметь одно лицо для себя,',
+      'а другое — для толпы.',
+      '',
+      'В конце концов он сам',
+      'перестанет понимать,',
+      'какое из них подлинное.'
+    ] : [
+      'Ни один человек не может долго',
+      'быть двуликим: иметь одно лицо',
+      'для себя, а другое — для толпы.',
+      '',
+      'В конце концов он сам перестанет',
+      'понимать, какое из них подлинное.'
+    ];
+    c.save();
+    c.globalAlpha = fade;
+    const shade = vertical ? c.createLinearGradient(0,h*.27,0,h*.58)
+                           : c.createLinearGradient(w*.21,0,w*.51,0);
+    shade.addColorStop(0,'rgba(6,10,17,0)');
+    shade.addColorStop(1,'rgba(6,10,17,.88)');
+    c.fillStyle = shade;
+    c.fillRect(0,0,w,h);
+    const x = w*(vertical ? .085 : .435);
+    let y = h*(vertical ? .51 : .34);
+    const size = vertical ? w*.061 : w*.029;
+    c.font = size + 'px Georgia, "Times New Roman", serif';
+    c.textAlign = 'left';
+    c.fillStyle = '#d1a569';
+    c.fillRect(x,y-size*1.6,size*1.45,2);
+    c.fillStyle = '#f6f1e7';
+    for (const line of lines) {
+      if (line) c.fillText(line,x,y,w*(vertical ? .83 : .515));
+      y += size*(line ? 1.33 : .56);
+    }
+    c.restore();
+  }
+
   ns.moods = new Set(['yard', 'therapy', 'anxiety', 'diner']);
-  ns.drawMood = function (c, w, h, t, energy, type) {
-    if (type === 'yard') return drawYard(c, w, h, t, energy);
+  ns.drawMood = function (c, w, h, t, energy, type, time=0, duration=0) {
+    if (type === 'yard') {
+      const span = Math.min(15, duration*.45);
+      const u = span ? Math.max(0, Math.min(1, (time-duration+span)/Math.min(1.6,span*.2))) : 0;
+      const fade = u*u*(3-2*u);
+      drawYard(c,w,h,t,energy,fade);
+      if (fade) quote(c,w,h,fade);
+      return;
+    }
     c.save();
     c.fillStyle = '#07080b';
     c.fillRect(0, 0, w, h);
