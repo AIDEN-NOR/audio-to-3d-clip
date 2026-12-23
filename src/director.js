@@ -158,11 +158,12 @@ window.Audio3D.installDirector = function (ns) {
       let shot=auto?['empty','door','close','storm','bus','dawn'][i]:o.worldType;
       // Короткое воспоминание перед поездкой, выбранное настроением.
       if(auto && i===3 && part>.68){
-        shot=({nostalgia:'kitchen',alone:'diner',fear:'anxiety',joy:'dawn'})[o.mood] || shot;
+        shot=({melancholy:'sky',nostalgia:'kitchen',alone:'diner',fear:'anxiety',joy:'dawn'})[o.mood] || shot;
       }
       // Дверь живёт только первые 2,8 секунды куплета, даже при длинной песне.
       const progress=shot==='door'?clamp((time-cuts[i])/Math.min(2.8,Math.max(.001,cuts[i+1]-cuts[i]))):part;
-      ns.story(c,w,h,t,energy,shot,progress,vanish,metrics.beat,o.mood,o.shake);
+      const camera=shot==='sky' ? (auto?clamp((part-.68)/.32):null) : progress;
+      ns.story(c,w,h,t,energy,shot,camera,vanish,metrics.beat,o.mood,o.shake);
     }else if(world){
       world.updateAndRender(dt,metrics,{...o,trackTime:duration?time:0,build,preview:!duration});
       c.drawImage(world.getCanvas(),0,0,w,h);

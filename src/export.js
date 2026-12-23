@@ -1,7 +1,7 @@
 (function(ns) {
   'use strict';
   // This function runs in a dedicated worker. No playback clock or DOM.
-  async function encode({o,w,h,fps,quality,channels,analysis,avatar,guest,three}) {
+  async function encode({o,w,h,fps,quality,channels,analysis,avatar,guest,sky,three}) {
     const {Muxer,ArrayBufferTarget}=self.muxLibrary;
     const target=new ArrayBufferTarget();
     const rate=48000, samples=channels[0].length, duration=samples/rate;
@@ -14,6 +14,7 @@
     const api=self.Audio3D;
     api.doomer=avatar;
     api.kitchenGuest=guest;
+    api.sky=sky;
     let world;
     if(!api.moods.has(o.worldType)){
       if (three.url) importScripts(three.url);
@@ -86,6 +87,11 @@
       await ns.kitchenGuest.decode();
       guest=await createImageBitmap(ns.kitchenGuest);
     }
+    let sky;
+    if(o.worldType==='sky'||(o.worldType==='auto'&&o.mood==='melancholy')){
+      await ns.sky.decode();
+      sky=await createImageBitmap(ns.sky);
+    }
     signal.throwIfAborted();
     // Serialise shared scene functions to support direct file:// launches too.
     const source=['self.Audio3D={};',
@@ -103,8 +109,8 @@
           else if(data.file)resolve(new Blob([data.file],{type:'video/webm'}));
           else onProgress(data.percent);
         };
-        worker.postMessage({o,analysis,avatar,guest,channels,w:landscape?width:height,h:landscape?height:width,
-          fps,quality,three:{url:document.querySelector('script[data-three]').src,code:document.querySelector('script[data-three]').textContent}},[avatar,...(guest?[guest]:[]),...channels.map(c=>c.buffer)]);
+        worker.postMessage({o,analysis,avatar,guest,sky,channels,w:landscape?width:height,h:landscape?height:width,
+          fps,quality,three:{url:document.querySelector('script[data-three]').src,code:document.querySelector('script[data-three]').textContent}},[avatar,guest,sky,...channels.map(c=>c.buffer)].filter(Boolean));
       });
     } finally {worker.terminate();URL.revokeObjectURL(url);}
   };

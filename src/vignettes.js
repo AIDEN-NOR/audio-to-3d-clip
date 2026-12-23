@@ -588,7 +588,38 @@ window.Audio3D.installScenes = function (ns) {
     path('M33 602Q94 578 163 602Q91 628 33 602Z','#292525','#beb1a1',4);
   }
 
+  function nightSky(c,w,h,t,energy,progress) {
+    const {rect,glow}=ink(c);
+    const img=ns.sky;
+    if(!img?.width){rect(0,0,w,h,'#101d30');return;}
+    const pan=progress==null ? .5-.5*Math.cos(t*.32) : .5-.5*Math.cos(Math.PI*progress);
+    const scale=Math.max(w/img.width,h/img.height)*(1+.045*pan);
+    const offset=w<h ? .1+.86*pan : pan;
+    c.save();
+    c.translate((w-img.width*scale)*offset,(h-img.height*scale)*.4);
+    c.scale(scale,scale);
+    c.drawImage(img,0,0);
+    glow(564,508,13+energy*9,'#ff712698');
+    glow(1390,144,106+energy*26,'#eef5ff25');
+    for(let i=0;i<36;i++){
+      const a=(i/36+t*.28)%1;
+      glow(564+55*a+20*a*Math.sin(a*10-t*1.6),507-193*a,5+21*a,
+        'rgba(190,206,222,'+.11*(1-a)+')');
+    }
+    c.strokeStyle='#c2d8fa42';
+    c.lineWidth=1.2;
+    c.beginPath();
+    for(let i=0;i<290;i++){
+      const y=(i*163+t*(344+i%11*19))%990-25;
+      const x=(i*359+1780-(t*125)%1780)%1780-40;
+      c.moveTo(x,y);c.lineTo(x+7,y-17);
+    }
+    c.stroke();
+    c.restore();
+  }
+
   ns.story=function(c,w,h,t,energy,shot,p,alpha,beat,mood,shake) {
+    if(shot==='sky')return nightSky(c,w,h,t,energy,p);
     if(['therapy','anxiety','diner'].includes(shot)){
       ns.drawMood(c,w,h,t,energy,shot);
       return;
@@ -662,7 +693,7 @@ window.Audio3D.installScenes = function (ns) {
     c.restore();
   }
 
-  ns.moods = new Set(['auto','kitchen','yard', 'therapy', 'anxiety', 'diner']);
+  ns.moods = new Set(['auto','sky','kitchen','yard', 'therapy', 'anxiety', 'diner']);
   ns.drawMood = function (c, w, h, t, energy, type, time=0, duration=0) {
     if (type === 'yard') {
       const span = Math.min(15, duration*.45);
