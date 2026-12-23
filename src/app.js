@@ -62,7 +62,9 @@
   }
 
   function drawOverlays(metrics) {
-    const pal = world ? world.getPalette() : { cssPrimary: '#38bdf8', cssSecondary: '#f43f5e' };
+    const pal = opts.worldType === 'yard'
+      ? { cssPrimary: '#bbccde', cssSecondary: '#ffcb97' }
+      : world ? world.getPalette() : { cssPrimary: '#38bdf8', cssSecondary: '#f43f5e' };
 
     // Лёгкая вспышка виньетки на сильном ударе бита
     if (metrics.beat > 0.25) {
@@ -127,7 +129,10 @@
     $('mMid').style.setProperty('--lvl', Math.round(metrics.mid * 100) + '%');
     $('mHigh').style.setProperty('--lvl', Math.round(metrics.high * 100) + '%');
 
-    if (world) {
+    if (opts.worldType === 'yard') {
+      const time = engine.mode === 'none' ? ts / 1000 : engine.getCurrentTime();
+      ns.drawYard(ctx, width, height, time * opts.speed, metrics.bass * opts.react);
+    } else if (world) {
       // Даже на паузе мир плавно дышит, чтобы экран был живым
       const effSpeed = engine.isPlaying() ? opts.speed : opts.speed * 0.22;
       world.updateAndRender(dt, metrics, {
@@ -144,6 +149,9 @@
       ctx.fillRect(0, 0, width, height);
     }
 
+    if (opts.worldType === 'city') {
+      ns.drawFinale(ctx, width, height, engine.getCurrentTime(), engine.getDuration());
+    }
     drawOverlays(metrics);
 
     // Обновление таймлайна
@@ -299,7 +307,10 @@
 
     $('worldSelect').addEventListener('change', (e) => {
       opts.worldType = e.target.value;
-      if (world) world.setWorld(opts.worldType);
+      const yard = opts.worldType === 'yard';
+      $('paletteSelect').disabled = yard;
+      $('stageHint').style.display = yard || engine.mode !== 'none' ? 'none' : '';
+      if (world && !yard) world.setWorld(opts.worldType);
     });
 
     $('paletteSelect').addEventListener('change', (e) => {
