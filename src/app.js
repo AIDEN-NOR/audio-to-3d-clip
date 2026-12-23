@@ -20,13 +20,10 @@
     speed: 1.0,
     react: 1.2,
     shake: 0.6,
-    showTitle: true,
-    showSpectrum: true,
-    trackTitle: 'NEON HORIZON — 3D VISUALIZER'
   };
 
   let recorder = null;
-  let chunks = [];
+  let filename = 'audio-3d-clip';
   let isRecording = false;
   let lastTs = 0;
 
@@ -61,61 +58,6 @@
     return true;
   }
 
-  function drawOverlays(metrics) {
-    const pal = ns.moods.has(opts.worldType)
-      ? { cssPrimary: '#bbccde', cssSecondary: '#ffcb97' }
-      : world ? world.getPalette() : { cssPrimary: '#38bdf8', cssSecondary: '#f43f5e' };
-
-    // Лёгкая вспышка виньетки на сильном ударе бита
-    if (metrics.beat > 0.25) {
-      const vg = ctx.createRadialGradient(width / 2, height / 2, width * 0.25, width / 2, height / 2, Math.max(width, height) * 0.72);
-      vg.addColorStop(0, 'rgba(0,0,0,0)');
-      vg.addColorStop(1, `rgba(255,255,255,${(metrics.beat * 0.08).toFixed(3)})`);
-      ctx.fillStyle = vg;
-      ctx.fillRect(0, 0, width, height);
-    }
-
-    // Нижний эквалайзер
-    if (opts.showSpectrum) {
-      const bins = metrics.bins;
-      const barCount = opts.format === '9:16' ? 36 : 56;
-      const marginX = Math.round(width * 0.06);
-      const availW = width - marginX * 2;
-      const step = availW / barCount;
-      const barW = Math.max(3, step * 0.62);
-      const maxH = Math.round(height * 0.14);
-      const baseY = height - Math.round(height * 0.045);
-
-      const grad = ctx.createLinearGradient(0, baseY - maxH, 0, baseY);
-      grad.addColorStop(0, pal.cssSecondary);
-      grad.addColorStop(1, pal.cssPrimary);
-      ctx.fillStyle = grad;
-
-      for (let i = 0; i < barCount; i++) {
-        // Зеркальный спектр от центра (выглядит симметрично и музыкально)
-        const dist = Math.abs(i - (barCount - 1) * 0.5) / ((barCount - 1) * 0.5);
-        const binIdx = Math.min(180, Math.floor(dist * 110) + 1);
-        const val = bins ? (bins[binIdx] / 255) : (0.06 + 0.04 * Math.sin(performance.now() * 0.004 + i * 0.4));
-        const bh = Math.max(3, Math.pow(val, 1.15) * maxH * (0.7 + opts.react * 0.35));
-        const x = marginX + i * step;
-        ctx.fillRect(x, baseY - bh, barW, bh);
-      }
-    }
-
-    // Название трека
-    if (opts.showTitle && opts.trackTitle.trim()) {
-      ctx.save();
-      const titleY = opts.format === '9:16' ? 110 : 58;
-      ctx.font = `700 ${opts.format === '9:16' ? 28 : 24}px system-ui, -apple-system, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.shadowColor = pal.cssPrimary;
-      ctx.shadowBlur = 14;
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(opts.trackTitle.trim(), width / 2, titleY);
-      ctx.restore();
-    }
-  }
-
   function loop(ts) {
     requestAnimationFrame(loop);
     if (!lastTs) lastTs = ts;
@@ -123,11 +65,6 @@
     lastTs = ts;
 
     const metrics = engine.getMetrics();
-
-    // Обновляем мини-индикаторы BASS / MID / HIGH
-    $('mBass').style.setProperty('--lvl', Math.round(metrics.bass * 100) + '%');
-    $('mMid').style.setProperty('--lvl', Math.round(metrics.mid * 100) + '%');
-    $('mHigh').style.setProperty('--lvl', Math.round(metrics.high * 100) + '%');
 
     if (ns.moods.has(opts.worldType)) {
       const time = engine.mode === 'none' ? ts / 1000 : engine.getCurrentTime();
@@ -138,7 +75,7 @@
       world.updateAndRender(dt, metrics, {
         speed: opts.worldType === 'city' ? opts.speed : effSpeed,
         trackTime: engine.getCurrentTime(),
-        duration: engine.getDuration(),
+        build: engine.buildProgress(),
         preview: engine.mode === 'none',
         react: opts.react,
         shake: engine.isPlaying() ? opts.shake : 0.15
@@ -148,8 +85,6 @@
       ctx.fillStyle = '#070b12';
       ctx.fillRect(0, 0, width, height);
     }
-
-    if (opts.worldType !== 'portrait') drawOverlays(metrics);
 
     // Обновление таймлайна
     const cur = engine.getCurrentTime();
@@ -191,7 +126,8 @@
     ];
     const picked = candidates.find(c => MediaRecorder.isTypeSupported(c.mime)) || { mime: 'video/webm', ext: 'webm' };
 
-    chunks = [];
+    const chunks = [];
+    const clipName = filename;
     recorder = new MediaRecorder(combined, {
       mimeType: picked.mime,
       videoBitsPerSecond: 7000000,
@@ -205,7 +141,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      const safeName = (opts.trackTitle || 'audio-3d-clip').toLowerCase().replace(/[^a-zа-яё0-9_-]+/gi, '_').slice(0, 40);
+      const safeName = (clipName || 'audio-3d-clip').toLowerCase().replace(/[^a-zа-яё0-9_-]+/gi, '_').slice(0, 40);
       a.download = `${safeName}.${picked.ext}`;
       a.click();
       URL.revokeObjectURL(url);
@@ -222,7 +158,7 @@
   function stopRecording() {
     if (!isRecording) return;
     isRecording = false;
-    $('recordBtn').textContent = '● Записать клип (.mp4)';
+    $('recordBtn').textContent = '● Записать клип';
     $('recordBtn').classList.remove('recording');
     if (recorder && recorder.state !== 'inactive') {
       recorder.stop();
@@ -232,10 +168,8 @@
   function handleAudioFile(file) {
     if (!file || !file.type.startsWith('audio/')) return;
     engine.loadFile(file);
-    const cleanName = file.name.replace(/\.[^.]+$/, '');
-    opts.trackTitle = cleanName.toUpperCase();
-    $('trackTitleInput').value = opts.trackTitle;
-    $('trackInfo').innerHTML = `Трек загружен: <strong>${file.name}</strong>. Нажмите <strong>▶ Старт</strong> или <strong>● Записать клип</strong>.`;
+    $('trackInfo').textContent = 'Загружен трек · ' + file.name;
+    filename = file.name.replace(/\.[^.]+$/, '');
     $('stageHint').style.display = 'none';
     engine.play();
     $('playBtn').textContent = '⏸ Пауза';
@@ -258,8 +192,7 @@
 
     $('demoTrackBtn').addEventListener('click', () => {
       engine.startDemoMode();
-      opts.trackTitle = 'SYNTHWAVE DEMO — 118 BPM';
-      $('trackTitleInput').value = opts.trackTitle;
+      filename = 'demo';
       $('playBtn').textContent = '⏸ Пауза';
       $('stageHint').style.display = 'none';
       $('trackInfo').innerHTML = 'Играет встроенный <strong>Synthwave-бит (118 BPM)</strong>. Переключайте 3D-миры и палитры на лету!';
@@ -307,6 +240,7 @@
       const mood = ns.moods.has(opts.worldType);
       $('paletteSelect').disabled = mood;
       $('stageHint').style.display = mood || engine.mode !== 'none' ? 'none' : '';
+      $('shakeSlider').disabled = mood;
       if (world && !mood) world.setWorld(opts.worldType);
     });
 
@@ -336,16 +270,21 @@
       $('shakeVal').textContent = pct + '%';
     });
 
-    $('trackTitleInput').addEventListener('input', (e) => {
-      opts.trackTitle = e.target.value;
-    });
-
-    $('showTitleCheck').addEventListener('change', (e) => {
-      opts.showTitle = e.target.checked;
-    });
-
-    $('showSpectrumCheck').addEventListener('change', (e) => {
-      opts.showSpectrum = e.target.checked;
+    function fullscreen() {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else canvas.requestFullscreen().catch(() => {
+        $('recStatus').textContent = 'Полноэкранный режим недоступен.';
+      });
+    }
+    $('fullBtn').hidden = !document.fullscreenEnabled;
+    $('fullBtn').addEventListener('click', fullscreen);
+    document.addEventListener('keydown', e => {
+      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.target.matches('input,select,textarea')) return;
+      if (e.code === 'KeyF' && document.fullscreenEnabled) fullscreen();
+      if (e.code === 'Space' && !e.target.matches('button')) {
+        e.preventDefault();
+        $('playBtn').click();
+      }
     });
   }
 

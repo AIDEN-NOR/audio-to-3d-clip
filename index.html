@@ -26,11 +26,6 @@
     <section class="stage-panel">
       <div class="stage-wrap" id="dropZone">
         <canvas id="compositeCanvas" width="1280" height="720"></canvas>
-        <div class="audio-meters" id="metersHud">
-          <span>BASS <i id="mBass"></i></span>
-          <span>MID <i id="mMid"></i></span>
-          <span>HIGH <i id="mHigh"></i></span>
-        </div>
         <div class="stage-hint" id="stageHint">
           Перетащите сюда MP3/WAV-трек или нажмите «Демо-бит», и смотрите, как в такт музыке вырастает город.
         </div>
@@ -38,10 +33,11 @@
 
       <div class="transport-bar">
         <button id="playBtn" class="btn primary">▶ Старт</button>
+        <button id="fullBtn" class="btn" title="На весь экран" aria-label="На весь экран">⛶</button>
         <button id="restartBtn" class="btn">↺ Сначала</button>
         <span class="time-text" id="timeText">0:00 / 0:00</span>
         <input id="seekSlider" type="range" min="0" max="100" step="0.1" value="0">
-        <button id="recordBtn" class="btn rec-btn">● Записать клип (.mp4)</button>
+        <button id="recordBtn" class="btn rec-btn">● Записать клип</button>
       </div>
       <div id="recStatus" class="rec-status"></div>
     </section>
@@ -54,9 +50,8 @@
         <select id="worldSelect">
           <option value="city" selected>Неоновый 3D-город (Cyber City)</option>
           <option value="yard">Российская действительность · дождь и панельки</option>
-          <option value="portrait">Думер · картинка целиком</option>
           <optgroup label="Клан Сопрано · психологические сцены">
-            <option value="therapy">На сеансе · внутренний диалог</option>
+            <option value="therapy">На сеансе · отражение</option>
             <option value="anxiety">Тревога · бесконечный коридор</option>
             <option value="diner">Одиночество · ночное кафе</option>
           </optgroup>
@@ -102,24 +97,8 @@
         <input id="shakeSlider" type="range" min="0" max="100" step="5" value="60">
       </label>
 
-      <h2>Оформление клипа</h2>
-      <label class="ctrl-block">
-        <span>Название трека на видео</span>
-        <input id="trackTitleInput" type="text" value="NEON HORIZON — 3D VISUALIZER" placeholder="Артист — Название трека">
-      </label>
-
-      <label class="check-ctrl">
-        <input id="showTitleCheck" type="checkbox" checked>
-        <span>Показывать название трека</span>
-      </label>
-
-      <label class="check-ctrl">
-        <input id="showSpectrumCheck" type="checkbox" checked>
-        <span>Эквалайзер внизу кадра</span>
-      </label>
-
       <div class="info-box" id="trackInfo">
-        Загрузите свой трек или нажмите <strong>«Демо-бит»</strong> — 3D-город и камера автоматически подстроятся под басы, вокал и ударные.
+        Каждый басовый удар открывает новый квартал. Пробел — пауза, F — полный экран. В запись попадает только сцена со звуком.
       </div>
     </aside>
   </main>

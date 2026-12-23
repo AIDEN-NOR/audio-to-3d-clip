@@ -113,162 +113,88 @@
     return layer;
   }
 
-  /**
-   * Рисует идущего думера в чёрной шапке-бини, длинном пальто/худи с сигаретой
-   * (анимация шага, взмах ног, покачивание, дымок, брызги в луже).
-   */
-  function drawWalkingDoomer(c, x, groundY, t, energy, isReflection) {
-    const stride = t * 4.2;
-    const stepL = Math.sin(stride);
-    const stepR = Math.sin(stride + Math.PI);
-    const bob = Math.abs(Math.cos(stride)) * 4.5;
+  // Контуры в координатах исходника 628 × 1062. Голова и корпус
+  // имеют разные точки вращения, руки остаются в карманах.
+  const jacket = new Path2D('M261 161 Q239 165 241 182 L216 188 L203 199 Q173 210 177 252 L148 376 Q147 393 156 402 Q141 465 198 527 L222 501 Q301 515 353 496 L390 531 Q481 456 479 413 L469 367 L451 266 Q457 232 423 201 L397 195 L383 185 L371 161 L348 154 L277 177Z');
+  const head = new Path2D('M235 93 Q226 62 259 32 Q290 4 335 28 Q375 62 354 112 L345 126 L349 155 L306 192 L267 183 L276 168 L260 162 L241 163 L239 158 L253 149 Q229 124 235 93Z');
 
+  function upperBody(c,t,tilt) {
+    if (!ns.doomer.naturalWidth) return;
     c.save();
-    c.translate(x, groundY);
-    if (isReflection) {
-      c.scale(1, -0.58);
-      c.globalAlpha = 0.28;
-    }
-
-    const coatCol = '#090c11';
-    const coatEdge = '#2c3947';
-    const pantsCol = '#0c1016';
-    const bootCol = '#05070a';
-
-    // Ноги (задняя и передняя по циклу шага)
-    const drawLeg = (phase, isBack) => {
-      const hipX = 0;
-      const hipY = -74 - bob;
-      const swing = phase * 22;
-      const lift = Math.max(0, -Math.cos(stride + (isBack ? Math.PI : 0))) * 10;
-      const kneeX = hipX + swing * 0.55 + 4;
-      const kneeY = hipY + 36 - lift * 0.5;
-      const footX = hipX + swing;
-      const footY = -4 - lift;
-
-      c.strokeStyle = isBack ? '#06080c' : pantsCol;
-      c.lineWidth = 14;
-      c.lineCap = 'round';
-      c.lineJoin = 'round';
-      c.beginPath();
-      c.moveTo(hipX, hipY);
-      c.lineTo(kneeX, kneeY);
-      c.lineTo(footX, footY);
-      c.stroke();
-
-      // Ботинок
-      c.fillStyle = bootCol;
-      c.beginPath();
-      c.ellipse(footX + 6, footY + 2, 11, 5, 0, 0, Math.PI * 2);
-      c.fill();
-    };
-
-    drawLeg(stepR, true);
-    drawLeg(stepL, false);
-
-    // Сутулый силуэт пальто / худи
-    const torsoY = -144 - bob;
-    c.fillStyle = coatCol;
-    c.strokeStyle = coatEdge;
-    c.lineWidth = 1.6;
-    c.beginPath();
-    c.moveTo(-22, torsoY + 12);
-    c.quadraticCurveTo(-26, torsoY + 55, -24 - stepL * 4, torsoY + 96);
-    c.lineTo(22 + stepL * 4, torsoY + 94);
-    c.quadraticCurveTo(26, torsoY + 52, 20, torsoY + 8);
-    c.quadraticCurveTo(4, torsoY - 4, -22, torsoY + 12);
-    c.closePath();
-    c.fill();
-    c.stroke();
-
-    // Рука в кармане пальто (лёгкое покачивание)
-    c.strokeStyle = '#18212c';
-    c.lineWidth = 11;
-    c.lineCap = 'round';
-    c.beginPath();
-    c.moveTo(-4, torsoY + 20);
-    c.quadraticCurveTo(-14, torsoY + 46, 2 + stepR * 3, torsoY + 62);
-    c.stroke();
-
-    // Голова думера (чуть наклонена вперёд, в профиль вправо)
-    const headX = 5;
-    const headY = torsoY - 14;
-
-    // Шея и лицо
-    c.fillStyle = '#9aa0a6';
-    c.beginPath();
-    c.ellipse(headX, headY + 4, 15, 18, 0.12, 0, Math.PI * 2);
-    c.fill();
-
-    // Тень под глазами и усталый взгляд
-    c.fillStyle = '#2d333b';
-    c.fillRect(headX + 5, headY + 1, 7, 3);
-    c.fillStyle = '#11151a';
-    c.fillRect(headX + 7, headY + 1, 3, 2);
-    // Лёгкая щетина
-    c.fillStyle = 'rgba(20, 24, 30, 0.45)';
-    c.beginPath();
-    c.arc(headX + 4, headY + 13, 10, 0, Math.PI);
-    c.fill();
-
-    // Чёрная шапка-бини
-    c.fillStyle = '#07090d';
-    c.strokeStyle = '#2d3845';
-    c.lineWidth = 1.4;
-    c.beginPath();
-    c.arc(headX - 2, headY - 3, 17, Math.PI * 0.95, Math.PI * 2.08);
-    c.quadraticCurveTo(headX + 14, headY - 12, headX - 18, headY - 4);
-    c.closePath();
-    c.fill();
-    c.stroke();
-    // Отворот шапки
-    c.fillStyle = '#10151d';
-    c.fillRect(headX - 18, headY - 8, 34, 6);
-
-    // Сигарета с тлеющим огоньком и дымом
-    if (!isReflection) {
-      const cigX = headX + 14;
-      const cigY = headY + 12;
-      c.strokeStyle = '#d8dce0';
-      c.lineWidth = 2;
-      c.beginPath();
-      c.moveTo(cigX, cigY);
-      c.lineTo(cigX + 11, cigY + 2);
-      c.stroke();
-
-      const emberR = 3 + energy * 3.5;
-      const { glow } = ink(c);
-      glow(cigX + 11, cigY + 2, emberR * 3.5, '#ff6a1a88');
-      c.fillStyle = '#ff7b29';
-      c.beginPath();
-      c.arc(cigX + 11, cigY + 2, 2.2, 0, Math.PI * 2);
-      c.fill();
-
-      // Лёгкие струйки дыма, уходящие назад при ходьбе
-      for (let i = 0; i < 6; i++) {
-        const a = (t * 0.65 + i / 6) % 1;
-        const sx = cigX + 10 - a * 34 + Math.sin(t * 2 + i) * 5;
-        const sy = cigY - a * 36;
-        c.fillStyle = `rgba(180, 195, 210, ${(0.22 * (1 - a)).toFixed(3)})`;
-        c.beginPath();
-        c.arc(sx, sy, 2.5 + a * 7, 0, Math.PI * 2);
-        c.fill();
-      }
-    }
-
+    c.clip(jacket);
+    c.drawImage(ns.doomer,0,0);
     c.restore();
+    c.save();
+    c.translate(300,170);
+    c.rotate(tilt);
+    c.translate(-300,-170);
+    c.save();
+    c.clip(head);
+    c.drawImage(ns.doomer,0,0);
+    c.restore();
+    const {path,glow} = ink(c);
+    if ((t+1)%4.7 < .17) {
+      path('M242 97q9 -5 22 -1M286 95q11 -4 25 0',null,'#f8f6f7',10);
+      path('M243 100q8 4 21 -1M285 98q11 4 25 -1',null,'#252231',2);
+    }
+    glow(241,159,7+2*Math.cos(t*3),'#ff7634');
+    for(let i=0;i<32;i++){
+      const a=(i/32+t*.46)%1;
+      glow(240-a*48+Math.sin(a*9-t*2)*a*18,158-129*a,4+a*17,'rgba(200,218,234,'+.26*(1-a)+')');
+    }
+    c.restore();
+  }
 
-    // Брызги и круги на луже под шагом думера
-    if (!isReflection) {
-      const ripplePhase = (stride / Math.PI) % 1;
+  function drawWalkingDoomer(c,x,y,t,energy,reflection) {
+    const {path,glow}=ink(c);
+    const step=t*5.25;
+    const bob=8*Math.cos(step*2);
+    c.save();
+    c.translate(x,y);
+    if(reflection) {
+      c.globalAlpha=.32;
+      c.scale(1,-.38);
+    } else {
       c.save();
-      c.strokeStyle = `rgba(170, 200, 225, ${(0.55 * (1 - ripplePhase)).toFixed(3)})`;
-      c.lineWidth = 1.2;
-      c.beginPath();
-      c.ellipse(x, groundY + 2, 10 + ripplePhase * 34, 2.5 + ripplePhase * 7, 0, 0, Math.PI * 2);
-      c.stroke();
+      c.scale(1,.12);
+      glow(0,-10,150,'#030508dd');
       c.restore();
     }
+    c.scale(-.59,.59);
+    c.translate(-310,-1032);
+    const sway=12*Math.sin(step);
+    // В опорной фазе стопа движется вместе с землёй. Колено
+    // сгибается при переносе ноги, носок опускается перед касанием.
+    for(const side of [-1,1]){
+      const phase=step+(side>0?Math.PI:0);
+      const lift=Math.max(0,Math.sin(phase));
+      const stride=Math.cos(phase);
+      const hip=310+side*47+sway;
+      const knee=hip+stride*36-lift*56;
+      const ankle=310+side*62+stride*46;
+      const footY=969-lift*65+side*5;
+      const ky=747+bob-lift*18;
+      const pants=side<0?'#30363b':'#40464a';
+      path('M'+(hip-58)+' '+(470+bob)+'L'+(knee-46)+' '+ky+'L'+(ankle-39)+' '+footY+
+        'l83 0L'+(knee+45)+' '+ky+'L'+(hip+54)+' '+(477+bob)+'Z',pants,'#111419',5);
+      c.save();
+      c.translate(knee,ky);
+      path('M-42 -18l34 26 -20 -6M12 30l25 -32',null,'#181c21',4);
+      c.restore();
+      c.save();
+      c.translate(ankle,footY);
+      c.rotate(-lift*.27);
+      path('M-40 -8Q-57 14 -91 24Q-118 32 -105 56Q-94 72 37 53L40 -6Z','#0a0c10','#05060a',4);
+      path('M-104 52Q-94 66 36 48M-62 12l34 6M-73 19l33 6',null,'#464a4d',4);
+      c.restore();
+    }
+    c.translate(sway,bob);
+    path('M204 475L398 475L400 555L310 574L199 551Z','#3c4246');
+    c.translate(310,490);
+    c.rotate(.027*Math.sin(step));
+    c.translate(-310,-490);
+    upperBody(c,t,.036*Math.sin(step+.5)+.013*energy);
+    c.restore();
   }
 
   let skyline;
@@ -301,7 +227,7 @@
 
     // Мокрые лужи и отражения ночных панелек + идущего думера
     const puddleShift = -((t * 68) % 640);
-    const doomerX = -110 + Math.sin(t * 0.35) * 45;
+    const doomerX = (w<h ? 0 : -95) + Math.sin(t * 0.35) * 22;
     const doomerGroundY = 636;
 
     c.save();
@@ -366,133 +292,69 @@
     c.stroke();
   }
 
-  /**
-   * Рисует сидящего думера в кресле у психолога, смотрящего в зеркало.
-   */
-  function drawSeatedDoomer(c, x, y, t, energy) {
-    const breath = Math.sin(t * 1.6) * 2.2;
+  function mirror(c,t,energy,narrow) {
+    const {rect,path,glow}=ink(c);
+    const breath=Math.sin(t*1.6)*4;
+    const turn=.045*Math.sin(t*.85);
+    const mx=narrow?28:85;
     c.save();
-    c.translate(x, y);
-
-    // Ноги сидя
-    c.strokeStyle = '#0c1016';
-    c.lineWidth = 18;
-    c.lineCap = 'round';
-    c.lineJoin = 'round';
-    c.beginPath();
-    c.moveTo(-10, 48);
-    c.lineTo(44, 52);
-    c.lineTo(54, 128);
-    c.stroke();
-    c.beginPath();
-    c.moveTo(-18, 56);
-    c.lineTo(32, 62);
-    c.lineTo(38, 134);
-    c.stroke();
-
-    // Сутулый корпус в тёмном худи/пальто
-    c.fillStyle = '#0c1015';
-    c.strokeStyle = '#33404f';
-    c.lineWidth = 2;
-    c.beginPath();
-    c.moveTo(-42, 60);
-    c.quadraticCurveTo(-50, -8 + breath, -26, -34 + breath);
-    c.quadraticCurveTo(6, -42 + breath, 26, -18 + breath);
-    c.quadraticCurveTo(36, 22, 20, 62);
-    c.closePath();
-    c.fill();
-    c.stroke();
-
-    // Руки, сложенные на коленях
-    c.strokeStyle = '#19212b';
-    c.lineWidth = 13;
-    c.beginPath();
-    c.moveTo(6, -12 + breath);
-    c.quadraticCurveTo(34, 18 + breath, 36, 46);
-    c.stroke();
-
-    // Голова в шапке-бини, повёрнутая в сторону зеркала
-    const hx = 10;
-    const hy = -58 + breath;
-    c.fillStyle = '#9aa1a8';
-    c.beginPath();
-    c.ellipse(hx, hy, 19, 23, 0.14, 0, Math.PI * 2);
-    c.fill();
-
-    // Глаза и тёмные круги (смотрит вправо, на зеркало)
-    c.fillStyle = '#242a32';
-    c.fillRect(hx + 6, hy - 4, 9, 4);
-    c.fillStyle = '#0e1116';
-    c.fillRect(hx + 9, hy - 4, 4, 2.5);
-
-    // Чёрная шапка-бини
-    c.fillStyle = '#07090d';
-    c.strokeStyle = '#364352';
-    c.lineWidth = 1.6;
-    c.beginPath();
-    c.arc(hx - 2, hy - 7, 21, Math.PI * 0.92, Math.PI * 2.1);
-    c.closePath();
-    c.fill();
-    c.stroke();
-    c.fillStyle = '#121820';
-    c.fillRect(hx - 22, hy - 14, 42, 8);
-
-    // Лёгкий дымок / выдох в такт музыке
-    const glowA = 0.12 + energy * 0.15;
-    c.fillStyle = `rgba(210, 225, 240, ${glowA.toFixed(3)})`;
-    c.beginPath();
-    c.arc(hx + 26 + Math.sin(t) * 4, hy + 8 - (t * 14 % 24), 4 + energy * 4, 0, Math.PI * 2);
-    c.fill();
-
+    c.translate(mx,0);
+    glow(0,280,390,'#efae6655');
+    const frame=new Path2D('M-200 573V233A200 200 0 0 1 200 233V573Z');
+    for (const [width,color] of [[32,'#140e11'],[23,'#855838'],[13,'#392622'],[4,'#e2af6c']]) {
+      c.strokeStyle=color;
+      c.lineWidth=width;
+      c.stroke(frame);
+    }
+    c.save();
+    c.clip(frame);
+    const glass=c.createLinearGradient(-160,0,160,510);
+    glass.addColorStop(0,'#607789');
+    glass.addColorStop(1,'#172335');
+    rect(-210,0,420,590,glass);
+    for(let i=0;i<22;i++) rect(-200,105+i*14,400,5,'#18263966');
+    glow(132,182,156,'#ffb87980');
+    c.save();
+    c.translate(4,93+breath);
+    c.scale(1.48,1.48);
+    c.translate(-302,0);
+    upperBody(c,t,turn);
+    c.restore();
+    path('M-182 410L82 0H107L-182 454Z M-193 357L61 0H66L-193 370Z M66 572L220 331V408L122 572Z','#e7f8ff17');
+    rect(-205,0,410,580,'#8bd9ff12');
+    c.restore();
+    rect(-700,583,1400,137,'#39231f');
+    rect(-700,584,1400,5,'#b17747');
+    for(const side of [-1,1]){
+      const x=side*274;
+      rect(x-7,194,14,137,'#a47944');
+      glow(x,226,137+energy*14,'#ffb665aa');
+      rect(x-14,161,28,116,'#ffdea2');
+    }
+    // Передний план со спины. Наклон головы зеркально связан с отражением.
+    c.translate(narrow?-153:-319,318+breath);
+    c.scale(narrow?.82:1.24,narrow?.82:1.24);
+    path('M-230 520L-213 250Q-210 194 -101 165L78 155Q191 174 226 252L256 530Z','#17191f','#0a0b0e',6);
+    path('M-62 130L-51 191L74 184L76 85Z','#79635d');
+    c.save();
+    c.rotate(-turn);
+    path('M55 8Q97 5 103 48L116 66L104 78L98 117L70 139L41 124Z','#cca78e','#211d22',4);
+    path('M100 92L141 107',null,'#c7bcb2',5);
+    glow(141,107,9,'#fe6c27');
+    path('M-101 62Q-137 -59 -33 -90Q79 -116 101 10L78 56L64 90L-69 114Z','#16171c','#07080b',5);
+    path('M-108 32Q-35 74 99 4L91 35Q-18 105 -98 73Z','#343437','#0a0b0d',4);
+    for(let i=-9;i<=8;i++){
+      const y=43-i*i*.4-i*1.6;
+      path('M'+i*10+' '+y+'l3 30',null,'#121317',3);
+    }
+    path('M19 -89Q80 -72 97 1M105 46L116 66L105 78',null,'#e9b67f',3);
+    c.restore();
+    path('M-131 181Q-153 105 -95 104Q-32 121 66 104Q120 97 128 173Q24 295 -96 236Z','#26282e','#101116',6);
+    path('M-115 127Q-31 160 97 116M-90 195Q-22 246 78 191M117 169L198 214',null,'#49444a',5);
     c.restore();
   }
 
-  /**
-   * Рисует силуэт психолога в правом кресле с блокнотом.
-   */
-  function drawTherapist(c, x, y, t) {
-    const sway = Math.sin(t * 0.9) * 1.5;
-    c.save();
-    c.translate(x, y);
-
-    // Корпус психолога
-    c.fillStyle = '#1c1518';
-    c.strokeStyle = '#5c4034';
-    c.lineWidth = 2;
-    c.beginPath();
-    c.moveTo(36, 62);
-    c.quadraticCurveTo(44, -6 + sway, 20, -34 + sway);
-    c.quadraticCurveTo(-8, -40 + sway, -24, -14 + sway);
-    c.quadraticCurveTo(-30, 24, -18, 62);
-    c.closePath();
-    c.fill();
-    c.stroke();
-
-    // Голова и очки
-    c.fillStyle = '#b99b84';
-    c.beginPath();
-    c.ellipse(-8, -56 + sway, 17, 21, -0.1, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = '#2d2320';
-    c.beginPath();
-    c.arc(-6, -63 + sway, 18, Math.PI, Math.PI * 2.1);
-    c.fill();
-    // Блик очков
-    c.strokeStyle = '#ffd59e';
-    c.lineWidth = 1.6;
-    c.strokeRect(-22, -60 + sway, 10, 6);
-
-    // Блокнот на коленях
-    c.fillStyle = '#e5dccb';
-    c.fillRect(-46, 26, 30, 20);
-    c.strokeStyle = '#382a22';
-    c.lineWidth = 1.5;
-    c.strokeRect(-46, 26, 30, 20);
-
-    c.restore();
-  }
-
-  function room(c, t, energy, therapy) {
+  function room(c, t, energy, therapy, narrow) {
     const { rect, path, glow } = ink(c);
     rect(-650, 0, 1300, 720, therapy ? '#2a1e18' : '#17151e');
 
@@ -518,85 +380,7 @@
     rect(-650, 420, 1300, 300, '#1a1314');
 
     if (therapy) {
-      for (let x = -600; x < 640; x += 45) rect(x, 420, 2, 130, '#100c0f');
-      rect(-650, 550, 1300, 170, '#36231d');
-
-      // Большое напольное/настенное зеркало в центре комнаты, в которое смотрит думер
-      const mx = -96;
-      const my = 152;
-      const mw = 192;
-      const mh = 296;
-
-      // Рама зеркала
-      rect(mx - 12, my - 12, mw + 24, mh + 24, '#241612');
-      c.strokeStyle = '#8b5e3c';
-      c.lineWidth = 4;
-      c.strokeRect(mx - 10, my - 10, mw + 20, mh + 20);
-
-      // Стекло зеркала с отражением думера (используем портрет ns.doomer + холодный блик стекла)
-      c.save();
-      c.beginPath();
-      c.rect(mx, my, mw, mh);
-      c.clip();
-      const glassBg = c.createLinearGradient(mx, my, mx + mw, my + mh);
-      glassBg.addColorStop(0, '#101822');
-      glassBg.addColorStop(1, '#1d2b38');
-      rect(mx, my, mw, mh, glassBg);
-
-      if (ns.doomer && ns.doomer.naturalWidth) {
-        const sc = Math.max(mw / ns.doomer.naturalWidth, mh / ns.doomer.naturalHeight);
-        const dw = ns.doomer.naturalWidth * sc;
-        const dh = ns.doomer.naturalHeight * sc;
-        c.save();
-        c.globalAlpha = 0.72 + Math.min(0.2, energy * 0.25);
-        // Отзеркаливаем портрет по горизонтали, как настоящее отражение
-        c.translate(mx + mw / 2, my + mh / 2 + Math.sin(t * 1.6) * 2);
-        c.scale(-1, 1);
-        c.drawImage(ns.doomer, -dw / 2, -dh / 2, dw, dh);
-        c.restore();
-      } else {
-        // Если картинка ещё не прогрузилась — рисуем отражение силуэта думера
-        drawSeatedDoomer(c, mx + mw * 0.5, my + mh * 0.78, t, energy);
-      }
-
-      // Холодный зеркальный блеск и диагональные блики на стекле
-      c.restore();
-      c.save();
-      c.beginPath();
-      c.rect(mx, my, mw, mh);
-      c.clip();
-      c.fillStyle = 'rgba(130, 175, 210, 0.12)';
-      c.fillRect(mx, my, mw, mh);
-      c.fillStyle = 'rgba(255, 240, 215, 0.09)';
-      c.beginPath();
-      c.moveTo(mx - 20, my + 80);
-      c.lineTo(mx + mw + 20, my - 10);
-      c.lineTo(mx + mw + 20, my + 48);
-      c.lineTo(mx - 20, my + 138);
-      c.closePath();
-      c.fill();
-      glow(0, my + mh * 0.45, 130 + energy * 30, '#ffae5228');
-      c.restore();
-
-      // Два кресла
-      for (const side of [-1, 1]) {
-        c.save();
-        c.scale(side, 1);
-        path('M112 666L117 488Q123 451 188 449L214 309Q218 271 331 290Q374 298 367 375L367 658Z', '#170f13', '#875644', 4);
-        path('M131 545Q135 490 202 487L330 490L348 578L142 578Z', '#57302a', '#ad7151', 3);
-        path('M193 547L205 380Q220 341 247 378L252 544Z', '#321b1c', '#86533d', 3);
-        c.restore();
-      }
-
-      // Думер сидит в левом кресле и смотрит на своё отражение в зеркале
-      drawSeatedDoomer(c, -238, 466, t, energy);
-      // Психолог сидит напротив в правом кресле
-      drawTherapist(c, 238, 468, t);
-
-      // Тёплая лампа сверху
-      rect(-4, 0, 8, 92, '#1f1316');
-      glow(0, 128, 250 + energy * 35, '#ffac4e88');
-      path('M-46 74H46L78 138H-78Z', '#ffc77c');
+      mirror(c,t,energy,narrow);
     } else {
       for (let i = 0; i < 2; i++) {
         c.save();
@@ -650,30 +434,21 @@
     c.restore();
   }
 
-  ns.moods = new Set(['yard', 'portrait', 'therapy', 'anxiety', 'diner']);
+  ns.moods = new Set(['yard', 'therapy', 'anxiety', 'diner']);
   ns.drawMood = function (c, w, h, t, energy, type) {
     if (type === 'yard') return drawYard(c, w, h, t, energy);
     c.save();
     c.fillStyle = '#07080b';
     c.fillRect(0, 0, w, h);
-    if (type === 'portrait') {
-      const img = ns.doomer;
-      if (img.naturalWidth) {
-        const s = Math.min(w / img.naturalWidth, h / img.naturalHeight);
-        const a = img.naturalWidth * s, b = img.naturalHeight * s;
-        c.drawImage(img, (w - a) / 2, (h - b) / 2, a, b);
-      }
-    } else {
-      c.translate(w / 2, 0);
-      c.scale(h / 720, h / 720);
-      if (type === 'anxiety') corridor(c, t, energy);
-      else room(c, t, energy, type === 'therapy');
-      const shade = c.createRadialGradient(0, 340, 90, 0, 340, 690);
-      shade.addColorStop(0, 'transparent');
-      shade.addColorStop(1, '#030612cf');
-      c.fillStyle = shade;
-      c.fillRect(-650, 0, 1300, 720);
-    }
+    c.translate(w / 2, 0);
+    c.scale(h / 720, h / 720);
+    if (type === 'anxiety') corridor(c, t, energy);
+    else room(c, t, energy, type === 'therapy', w<h);
+    const shade = c.createRadialGradient(0, 340, 90, 0, 340, 690);
+    shade.addColorStop(0, 'transparent');
+    shade.addColorStop(1, '#030612cf');
+    c.fillStyle = shade;
+    c.fillRect(-650, 0, 1300, 720);
     c.restore();
   };
 })(window.Audio3D);

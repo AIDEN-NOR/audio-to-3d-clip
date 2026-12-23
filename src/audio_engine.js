@@ -65,6 +65,57 @@ window.Audio3D = window.Audio3D || {};
       this.audioEl.src = this._objectUrl;
       this.audioEl.load();
       this.mode = 'file';
+      this.liveHits = [];
+      this.bassMap = null;
+      this.mapBass(file, this._objectUrl);
+    }
+
+    // Первый проход на пониженной частоте даёт одинаковую застройку
+    // при перемотке, смене сцены и повторной записи.
+    async mapBass(file, url) {
+      try {
+        const decoder = new OfflineAudioContext(1, 1, 8000);
+        const pcm = await decoder.decodeAudioData(await file.arrayBuffer());
+        if (url !== this._objectUrl || this.mode !== 'file') return;
+        const samples = pcm.getChannelData(0);
+        const hits = [];
+        let low = 0, bass = 0, avg = 0, last = -1;
+        const step = Math.round(pcm.sampleRate * .025);
+        const k = 1 - Math.exp(-2 * Math.PI * 135 / pcm.sampleRate);
+        for (let i=0; i<samples.length; i+=step) {
+          let sum=0;
+          for (let j=i; j<Math.min(i+step,samples.length); j++) {
+            low += k*(samples[j]-low);
+            bass += k*(low-bass);
+            sum += bass*bass;
+          }
+          const level = Math.sqrt(sum/step);
+          const time = i/pcm.sampleRate;
+          if (level > Math.max(.013, avg*1.48) && time-last>.24) {
+            hits.push(time);
+            last = time;
+          }
+          avg += .16*(level-avg);
+        }
+        this.bassMap = hits;
+      } catch {
+        // При отсутствии офлайн-декодера используем живой анализатор.
+      }
+    }
+
+    buildProgress() {
+      const t = this.getCurrentTime();
+      const rise = start => Math.max(0, Math.min(1, (t-start)/.42));
+      if (this.mode === 'demo') {
+        const period = 60/118;
+        const n = Math.floor(t/period);
+        return Math.min(1.1, (n + rise(n*period))*1.1/24);
+      }
+      const hits = this.bassMap || this.liveHits || [];
+      const count = Math.min(24, hits.length);
+      let value = 0;
+      for (let i=0; i<count; i++) value += rise(hits[i]);
+      return value*1.1/(this.bassMap ? Math.max(1,count) : 24);
     }
 
     startDemoMode() {
@@ -273,6 +324,10 @@ window.Audio3D = window.Audio3D || {};
       const now = performance.now();
       if (rawBass > this._bassAvg * 1.28 && rawBass > 0.35 && now - this._lastBeatTs > 220) {
         this.beat = 1.0;
+        if (this.mode === 'file' && !this.bassMap && this.isPlaying()) {
+          const t = this.getCurrentTime();
+          if (!this.liveHits.some(hit => Math.abs(hit-t)<.22)) this.liveHits.push(t);
+        }
         this._lastBeatTs = now;
       } else {
         this.beat *= 0.86;

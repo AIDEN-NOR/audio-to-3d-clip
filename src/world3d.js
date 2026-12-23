@@ -114,7 +114,8 @@ window.Audio3D = window.Audio3D || {};
       this._buildStars();
 
       this.time = 0;
-      this._dummy = new THREE.Object3D();
+      this._cityTransform = new THREE.Object3D();
+      this._tunnelTransform = new THREE.Object3D();
       this._tmpCol = new THREE.Color();
 
       this.setPalette('cyber');
@@ -229,7 +230,7 @@ window.Audio3D = window.Audio3D || {};
               x: side * (18 + lane * 14 + random() * 2),
               z: 28 - row * 14, w: 7 + random() * 5, d: 7 + random() * 5,
               height: 9 + random() * 22 + lane * 6 + (landmark ? 34 : 0),
-              delay: lane * 0.054 + Math.min(row, 24-row) * 0.021 + random() * 0.1,
+              delay: lane * .085 + Math.min(row, 24-row) * .019 + random() * .075,
               band: Math.floor(random() * 3), landmark
             });
           }
@@ -452,18 +453,18 @@ window.Audio3D = window.Audio3D || {};
     _updateCity(opts, bass, mid, high, beat) {
       const {sunMesh, grid, buildings, towers, neon, spires, traffic, colors, spanZ} = this._cityData;
       const t = opts.trackTime;
-      const progress = opts.preview ? 1 : t / Math.min(20, (opts.duration || 60) * .65);
+      const progress = opts.preview ? 1 : opts.build;
       const travel = t * opts.speed * 10;
       const smooth = x => {
         x = Math.max(0, Math.min(1, x));
         return x*x*(3-2*x);
       };
-      const lift = smooth(progress * 1.4) * (1-smooth((progress-.72)*2));
+      const lift = smooth(progress * 1.4) * (1-smooth((progress-.62)/.48));
       this.camera.position.y += lift * 51;
       this.camera.lookAt(0, 10 + lift * 7, -78);
       sunMesh.scale.setScalar(1 + bass * .09 + beat * .04);
       grid.position.z = travel % (320/48) - 120;
-      const d = this._dummy;
+      const d = this._cityTransform;
       const place = (mesh,i,x,y,z,w,h,depth) => {
         d.position.set(x,h && depth ? y : -10,z);
         d.scale.set(w,h,depth);
@@ -473,7 +474,7 @@ window.Audio3D = window.Audio3D || {};
       const levels = [bass,mid,high];
       buildings.forEach((b,i) => {
         const z = 32 - ((32-b.z-travel%spanZ+spanZ)%spanZ);
-        const growth = smooth((progress-b.delay)/.26);
+        const growth = smooth((progress-b.delay)/.11);
         const h = b.height * growth;
         const level = levels[b.band];
         towers.setColorAt(i,this._tmpCol.copy(colors[b.band]).multiplyScalar(.34+level*1.6));
@@ -548,7 +549,7 @@ window.Audio3D = window.Audio3D || {};
         r.mesh.scale.set(s, s, 1);
       });
 
-      const d = this._dummy;
+      const d = this._tunnelTransform;
       for (let i = 0; i < tn.cubes.length; i++) {
         const c = tn.cubes[i];
         c.z += moveZ * 1.25;
