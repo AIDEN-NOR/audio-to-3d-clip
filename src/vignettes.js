@@ -1,4 +1,4 @@
-(function (ns) {
+window.Audio3D.installScenes = function (ns) {
   'use strict';
 
   function ink(c) {
@@ -26,7 +26,7 @@
    * Мрачная панорама ночных панелек (бесшовная полоса 1600px для прокрутки при ходьбе думера).
    */
   function street() {
-    const layer = document.createElement('canvas');
+    const layer = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1600,720) : document.createElement('canvas');
     layer.width = 1600;
     layer.height = 720;
     const c = layer.getContext('2d');
@@ -119,7 +119,7 @@
   const head = new Path2D('M235 93 Q226 62 259 32 Q290 4 335 28 Q375 62 354 112 L345 126 L349 155 L306 192 L267 183 L276 168 L260 162 L241 163 L239 158 L253 149 Q229 124 235 93Z');
 
   function upperBody(c,t,tilt) {
-    if (!ns.doomer.naturalWidth) return;
+    if (!(ns.doomer.naturalWidth || ns.doomer.width)) return;
     c.save();
     c.clip(jacket);
     c.drawImage(ns.doomer,0,0);
@@ -152,7 +152,7 @@
     c.save();
     c.translate(x,y);
     if(reflection) {
-      c.globalAlpha=.32;
+      c.globalAlpha*=.32;
       c.scale(1,-.38);
     } else {
       c.save();
@@ -198,7 +198,10 @@
   }
 
   let skyline;
-  function drawYard(c, w, h, t, energy, fade) {
+  function drawYard(c, w, h, t, energy, fade, options={}) {
+    const {shot='yard',p=0,alpha=1}=options;
+    const visibility=shot==='empty'?0:shot==='door'?Math.min(1,p*6)*alpha:alpha;
+    if(shot==='dawn')t=0;
     skyline ||= street();
     c.save();
     c.translate(w / 2, 0);
@@ -227,7 +230,7 @@
 
     // Мокрые лужи и отражения ночных панелек + идущего думера
     const puddleShift = -((t * 68) % 640);
-    const doomerX = (w<h ? 0 : -95 - fade*222) + Math.sin(t * 0.35) * 22;
+    const doomerX = (shot==="door" ? -80*(1-p) : 0) + (w<h ? 0 : -95 - fade*222) + Math.sin(t * 0.35) * 22;
     const doomerGroundY = 636;
 
     c.save();
@@ -248,7 +251,8 @@
       rect(reflLampX - 10, y, 20 + 10 * Math.sin(y), 2, '#e0954266');
     }
     // Отражение идущего думера в луже
-    drawWalkingDoomer(c, doomerX, doomerGroundY + 6, t, energy, true);
+    c.globalAlpha=visibility;
+    if(visibility) drawWalkingDoomer(c, doomerX, doomerGroundY + 6, t, energy, true);
 
     // Капли дождя по лужам
     c.strokeStyle = '#8fa9bf55';
@@ -263,12 +267,42 @@
     }
     c.restore();
 
-    // Идущий по лужам думер (передний план)
-    drawWalkingDoomer(c, doomerX, doomerGroundY, t, energy, false);
-
-    // Сильный косой дождь
-    rain(c, t, true);
-
+    if(shot==='door'){
+      const door=doomerX-310*p;
+      rect(door-137,86,274,542,"#29303a");
+      rect(door-156,80,312,17,"#12151c");
+      rect(door-45,100,90,11,"#ffdfaf");
+      rect(door-108,128,216,509,'#151921');
+      rect(door-87,158,174,466,'#e6ae67');
+      glow(door,242,242,'#ffb34e63');
+      rect(door-87,158,172*Math.max(0,1-p*4),466,'#384449');
+      for(let j=0;j<3;j++)rect(door-114-j*8,609+j*10,228+j*16,10,'#474e53');
+    }
+    if(shot==='dawn'){
+      const g=c.createLinearGradient(0,0,0,720);
+      g.addColorStop(0,'#efa68c88');g.addColorStop(.52,'#ffb87044');g.addColorStop(1,'#778fa454');
+      rect(-650,0,1300,720,g);
+      glow(141,205,340,'#ffb265cc');glow(141,205,113,'#ffdf95');
+      rect(-226,186,444,410,'#61919e36');
+      for(const x of [-227,201])rect(x,183,12,447,'#1d2831');
+      rect(-247,169,480,22,'#202938');
+      rect(-208,523,369,19,'#533e30');
+      for(const x of [-198,132])rect(x,542,12,75,'#1d222a');
+      rect(112,201,77,94,'#244773');rect(118,207,65,68,'#dee2de');
+      rect(128,217,45,43,'#273243');rect(132,221,37,22,'#b9d1da');
+      for(const x of [133,161])rect(x,257,7,9,'#273243');
+    }
+    c.save();
+    c.globalAlpha=visibility;
+    drawWalkingDoomer(c, doomerX, doomerGroundY, shot==='dawn'?0:t, energy, false);
+    c.restore();
+    if(shot!=='dawn'){
+      c.save();
+      c.globalAlpha=shot==='empty'?p:shot==='door'?.48:1;
+      rain(c,t,true);
+      if(shot==='close'||shot==='storm')rain(c,t+2,true);
+      c.restore();
+    }
     // Тяжёлая мрачная виньетка
     const vig = c.createRadialGradient(0, 340, 140, 0, 340, 780);
     vig.addColorStop(0, 'rgba(0,0,0,0)');
@@ -434,6 +468,102 @@
     c.restore();
   }
 
+  function interior(c,t,bus,alpha) {
+    const {rect,path,glow}=ink(c);
+    rect(-650,0,1300,720,bus?'#122332':'#282424');
+    c.save();
+    c.beginPath();c.rect(-610,73,1220,367);c.clip();
+    skyline ||= street();
+    const scroll=bus?(t*180)%1600:0;
+    for(const x of [-800,800])c.drawImage(skyline,x-scroll,-65);
+    for(let i=0;i<270;i++){
+      const x=(i*313)%1260-630,y=(i*153+t*(24+i%70))%530;
+      path('M'+x+' '+y+'l-3 15',null,'#b3d5eb52',1.4);
+    }
+    rect(-650,0,1300,520,'#164f712b');
+    path('M-570 423L-360 73H-232L-453 423Z M122 423L321 73H354L153 423Z','#a6dcff0f');
+    c.restore();
+    for(let x=-610;x<=610;x+=305){
+      rect(x-9,63,18,390,'#0a1119');
+      rect(x-6,70,2,372,'#bdc9ce66');
+    }
+    rect(-650,431,1300,14,'#090f16');
+    if(bus){
+      rect(-650,30,1300,7,'#ebf7ff');
+      glow(0,30,380,'#9cc8ff3b');
+      for(let x=-530;x<600;x+=175) {
+        path('M'+x+' 35v42l-19 25h38l-19 -25',null,'#e1ab52',5);
+        path('M'+(x-74)+' 650V387q0 -22 22 -22h104q22 0 22 22v263Z','#263e55','#111928',8);
+        rect(x-60,398,120,8,'#977448');
+      }
+      c.save();c.globalAlpha=alpha;
+      c.translate(-233,156+Math.sin(t*7)*3);c.scale(.79,.79);
+      upperBody(c,t,.07*Math.sin(t*.9));
+      c.restore();
+      for(const x of [-176,174]){
+        rect(x,0,8,720,'#c48f3e');rect(x+2,0,2,720,'#ffde84');
+      }
+      path('M-660 720V529Q-660 484 -610 484H-108Q-64 484 -64 534V720Z M91 720V553Q91 505 143 505H650V720Z','#152535','#344e61',8);
+      return;
+    }
+    // Кухня. Остывший чай, пепельница и стекло с каплями.
+    rect(-650,448,1300,272,'#261e20');
+    for(let x=-650;x<650;x+=68)rect(x,451,2,180,'#493739');
+    rect(-640,506,1280,214,'#574039');
+    for(let y=519;y<720;y+=39)rect(-650,y,1300,2,'#352926');
+    rect(-116,0,4,91,'#080e13');
+    path('M-139 75H-89L-39 141H-189Z','#354031','#171614',4);
+    glow(-114,143,325,'#ffc47177');
+    rect(-188,140,148,5,'#ffdfa0');
+    rect(42,458,132,48,'#100e0e');
+    c.font='bold 34px monospace';c.fillStyle='#ff8750';c.fillText('03:47',55,494);
+    glow(107,478,76,'#ff532827');
+    path('M-55 539Q-2 550 -39 583L-67 587',null,'#ab9b88',12);
+    path('M-157 516L-146 598Q-97 614 -56 598L-50 516Z','#d4c2aa','#271d1a',3);
+    path('M-154 518Q-109 496 -53 518Q-104 541 -154 518Z','#39231b','#eee1c8',5);
+    path('M32 602Q99 619 163 602L154 635Q93 658 40 633Z','#5d6767','#98948a',3);
+    path('M33 602Q94 578 163 602Q91 628 33 602Z','#292525','#beb1a1',4);
+    path('M99 600l75 -31',null,'#e4d8c6',9);
+    path('M155 577l24 -10',null,'#b27643',10);
+    glow(99,600,13,'#ff6e28');
+    for(let j=0;j<55;j++){
+      const a=(j/55+t*.2)%1;
+      glow(99+a*33*Math.sin(a*9+t),600-a*206,5+a*24,'rgba(221,232,241,'+.16*(1-a)+')');
+    }
+  }
+
+  ns.story=function(c,w,h,t,energy,shot,p,alpha,beat,mood,shake) {
+    if(['therapy','anxiety','diner'].includes(shot)){
+      ns.drawMood(c,w,h,t,energy,shot);
+      return;
+    }
+    const {rect,path,glow}=ink(c);
+    if(shot==='bus'||shot==='kitchen'){
+      c.save();c.translate(w/2,0);c.scale(h/720,h/720);
+      interior(c,t,shot==='bus',alpha);
+      c.restore();
+      return;
+    }
+    c.save();
+    const zoom=shot==='close'?1.06+p*.52+energy*.05:shot==='storm'?1.28:1;
+    const anchorY=shot==='storm'?.12:.07;
+    c.translate(w*.5,h*anchorY);
+    if(shot==='storm'){
+      c.rotate(-.024-shake*beat*.012);
+      c.scale(-1,1);
+    }
+    c.scale(zoom,zoom);c.translate(-w*.5,-h*anchorY);
+    drawYard(c,w,h,t,energy,0,{shot,p,alpha,beat,mood});
+    c.restore();
+    if(shot==='storm' && p<.17){
+      const opacity=Math.exp(-p*28);
+      rect(0,0,w,h,'rgba(193,219,255,'+.35*opacity+')');
+      c.save();c.globalAlpha=opacity;c.translate(w*.7,0);c.scale(h/720,h/720);
+      path('M0 0L-58 96L-28 88L-94 226L-53 209L-119 326',null,'#e5f4ff',3);
+      c.restore();
+    }
+  };
+
   function quote(c,w,h,fade) {
     const vertical = w < h;
     const lines = vertical ? [
@@ -476,7 +606,7 @@
     c.restore();
   }
 
-  ns.moods = new Set(['yard', 'therapy', 'anxiety', 'diner']);
+  ns.moods = new Set(['auto','kitchen','yard', 'therapy', 'anxiety', 'diner']);
   ns.drawMood = function (c, w, h, t, energy, type, time=0, duration=0) {
     if (type === 'yard') {
       const span = Math.min(15, duration*.45);
@@ -500,4 +630,5 @@
     c.fillRect(-650, 0, 1300, 720);
     c.restore();
   };
-})(window.Audio3D);
+};
+window.Audio3D.installScenes(window.Audio3D);

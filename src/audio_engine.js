@@ -67,7 +67,8 @@ window.Audio3D = window.Audio3D || {};
       this.mode = 'file';
       this.liveHits = [];
       this.bassMap = null;
-      this.mapBass(file, this._objectUrl);
+      this.analysis = null;
+      this.pending = this.mapBass(file, this._objectUrl);
     }
 
     // Первый проход на пониженной частоте даёт одинаковую застройку
@@ -78,16 +79,19 @@ window.Audio3D = window.Audio3D || {};
         const pcm = await decoder.decodeAudioData(await file.arrayBuffer());
         if (url !== this._objectUrl || this.mode !== 'file') return;
         const samples = pcm.getChannelData(0);
-        const hits = [];
+        const hits = [], frames = [];
         let low = 0, bass = 0, avg = 0, last = -1;
         const step = Math.round(pcm.sampleRate * .025);
         const k = 1 - Math.exp(-2 * Math.PI * 135 / pcm.sampleRate);
         for (let i=0; i<samples.length; i+=step) {
-          let sum=0;
+          let sum=0, mid=0, high=0, prev=0;
           for (let j=i; j<Math.min(i+step,samples.length); j++) {
             low += k*(samples[j]-low);
             bass += k*(low-bass);
             sum += bass*bass;
+            mid += (samples[j]-bass)**2;
+            high += (samples[j]-prev)**2;
+            prev = samples[j];
           }
           const level = Math.sqrt(sum/step);
           const time = i/pcm.sampleRate;
@@ -95,9 +99,12 @@ window.Audio3D = window.Audio3D || {};
             hits.push(time);
             last = time;
           }
+          frames.push([Math.min(1,level*4), Math.min(1,Math.sqrt(mid/step)*4),
+            Math.min(1,Math.sqrt(high/step)*5), Number(time===last)]);
           avg += .16*(level-avg);
         }
         this.bassMap = hits;
+        if (ns.structure) this.analysis = {frames,hits,cuts:ns.structure(frames,samples.length/pcm.sampleRate)};
       } catch {
         // При отсутствии офлайн-декодера используем живой анализатор.
       }
@@ -125,6 +132,7 @@ window.Audio3D = window.Audio3D || {};
         this.audioEl.currentTime = 0;
       }
       this.stopDemo();
+      this.analysis = null;
       this.mode = 'demo';
       this.demoStep = 0;
       this.demoElapsed = 0;

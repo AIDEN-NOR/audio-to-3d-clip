@@ -27,10 +27,11 @@
       <div class="stage-wrap" id="dropZone">
         <canvas id="compositeCanvas" width="1280" height="720"></canvas>
         <div class="stage-hint" id="stageHint">
-          Перетащите сюда MP3/WAV-трек или нажмите «Демо-бит», и смотрите, как в такт музыке вырастает город.
+          Перетащите сюда MP3/WAV-трек или нажмите «Демо-бит», чтобы посмотреть историю.
         </div>
       </div>
 
+      <nav id="chapters" aria-label="Части трека"></nav>
       <div class="transport-bar">
         <button id="playBtn" class="btn primary">▶ Старт</button>
         <button id="fullBtn" class="btn" title="На весь экран" aria-label="На весь экран">⛶</button>
@@ -44,11 +45,13 @@
 
     <!-- Правая панель: настройки 3D-мира и клипа -->
     <aside class="sidebar">
-      <h2>3D-мир и стиль</h2>
+      <h2>Сцена и настроение</h2>
       <label class="ctrl-block">
         <span>Локация / 3D-сцена</span>
         <select id="worldSelect">
-          <option value="city" selected>Неоновый 3D-город (Cyber City)</option>
+          <option value="auto" selected>Авторежиссура · история думера</option>
+          <option value="kitchen">Кухня в 03:47</option>
+          <option value="city">Неоновый 3D-город (Cyber City)</option>
           <option value="yard">Российская действительность · дождь и панельки</option>
           <optgroup label="Клан Сопрано · психологические сцены">
             <option value="therapy">На сеансе · отражение</option>
@@ -60,9 +63,31 @@
         </select>
       </label>
 
-      <label id="quoteOption" hidden>
-        <input type="checkbox" id="quoteEnabled" checked> Цитата в конце трека
+      <label class="ctrl-block">Настроение
+        <select id="mood">
+          <option value="melancholy">Меланхолия</option><option value="anger">Агрессия</option>
+          <option value="nostalgia">Ностальгия</option><option value="alone">Одиночество</option>
+          <option value="joy">Эйфория</option><option value="fear">Тревога</option>
+        </select>
       </label>
+      <label class="ctrl-block">Обработка
+        <select id="effect">
+          <option value="auto">По настроению</option><option value="none">Без обработки</option>
+          <option value="vhs">VHS 1998</option><option value="film">Плёночная камера</option>
+          <option value="mono">Чёрно-белое кино</option><option value="tape">Старая видеокассета</option>
+          <option value="cinema">Кинематографическая</option><option value="glitch">Глитчи на басах</option>
+        </select>
+      </label>
+      <label class="ctrl-block">Финал
+        <select id="ending">
+          <option value="classic">Цитата о двух лицах</option><option value="random">Случайная цитата</option>
+          <option value="custom">Свой текст</option><option value="vanish">Исчезновение</option>
+          <option value="loop">Повтор через затемнение</option><option value="none">Без финала</option>
+        </select>
+      </label>
+      <textarea hidden id="customText" aria-label="Своя цитата" maxlength="240" rows="3" placeholder="Напишите до 240 символов"></textarea>
+      <button id="shuffle" class="btn" hidden>Другая цитата</button>
+      <div id="selectedQuote" hidden></div>
       <label class="ctrl-block">
         <span>Цветовая палитра</span>
         <select id="paletteSelect">
@@ -76,14 +101,24 @@
       <label class="ctrl-block">
         <span>Формат клипа</span>
         <select id="formatSelect">
-          <option value="16:9" selected>16:9 YouTube (1280×720)</option>
-          <option value="9:16">9:16 Shorts / Reels (720×1280)</option>
+          <option value="16:9" selected>16:9 · YouTube</option>
+          <option value="9:16">9:16 · Shorts / Reels</option>
         </select>
       </label>
 
+      <h2>Фоновый экспорт · WebM</h2>
+      <div class="export-grid">
+        <select id="resolution" aria-label="Разрешение"><option value="360">360p</option><option value="720" selected>720p</option><option value="1080">1080p</option></select>
+        <select id="fps" aria-label="Частота кадров"><option value="24">24 FPS</option><option value="30" selected>30 FPS</option><option value="60">60 FPS</option></select>
+        <select id="quality" aria-label="Качество"><option value=".08">Лёгкое</option><option value=".18" selected>Среднее</option><option value=".32">Высокое</option></select>
+      </div>
+      <button class="btn primary" id="exportBtn" disabled>Экспортировать весь трек</button>
+      <progress hidden id="progress" max="100"></progress>
+      <div role="status" id="exportStatus">Для экспорта загрузите аудиофайл.</div>
+      <a hidden id="download" download>Скачать видео</a>
       <h2>Реакция на музыку</h2>
       <label class="range-ctrl">
-        <span>Скорость полёта</span>
+        <span>Скорость движения</span>
         <span id="speedVal">1.0×</span>
         <input id="speedSlider" type="range" min="0.3" max="2.4" step="0.1" value="1.0">
       </label>
@@ -101,18 +136,21 @@
       </label>
 
       <div class="info-box" id="trackInfo">
-        Каждый басовый удар открывает новый квартал. Пробел — пауза, F — полный экран. В запись попадает только сцена со звуком.
+        Границы сцен определяются приблизительно по энергии и ударам. Пробел — пауза, F — полный экран. В запись попадает только сцена со звуком.
       </div>
     </aside>
   </main>
 
   <audio id="audioEl" crossorigin="anonymous"></audio>
 
-  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <script data-three src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
   <script src="src/audio_engine.js"></script>
   <script src="src/world3d.js"></script>
   <script src="src/doomer.js"></script>
   <script src="src/vignettes.js"></script>
+  <script src="src/director.js"></script>
+  <script src="vendor/webm-muxer.js"></script>
+  <script src="src/export.js"></script>
   <script src="src/app.js"></script>
 </body>
 </html>

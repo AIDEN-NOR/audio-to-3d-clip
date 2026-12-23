@@ -1,8 +1,9 @@
 window.Audio3D = window.Audio3D || {};
 
-(function (ns) {
+window.Audio3D.installWorld = function (ns) {
   'use strict';
 
+  const makeCanvas = () => typeof document === 'undefined' ? new OffscreenCanvas(1,1) : document.createElement('canvas');
   const PALETTES = {
     cyber: {
       bg: 0x070916,
@@ -51,7 +52,7 @@ window.Audio3D = window.Audio3D || {};
   };
 
   function createSunTexture(topColor, botColor) {
-    const c = document.createElement('canvas');
+    const c = makeCanvas();
     c.width = 512;
     c.height = 512;
     const ctx = c.getContext('2d');
@@ -84,8 +85,8 @@ window.Audio3D = window.Audio3D || {};
       this.paletteKey = 'cyber';
       this.palette = PALETTES.cyber;
 
-      this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-      this.renderer.setSize(width, height);
+      this.renderer = new THREE.WebGLRenderer({ canvas: makeCanvas(), antialias: true, preserveDrawingBuffer: true });
+      this.renderer.setSize(width, height, false);
       this.renderer.setPixelRatio(1);
       this.renderer.outputEncoding = THREE.sRGBEncoding;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -288,7 +289,7 @@ window.Audio3D = window.Audio3D || {};
       for (let i=0; i<traffic.count; i++) traffic.setColorAt(i, colors[i%2]);
 
       // Световой ореол за диском солнца
-      const canvas = document.createElement('canvas');
+      const canvas = makeCanvas();
       canvas.width = canvas.height = 256;
       const ctx = canvas.getContext('2d');
       const glow = ctx.createRadialGradient(128,128,0,128,128,128);
@@ -569,4 +570,5 @@ window.Audio3D = window.Audio3D || {};
 
   ns.World3D = World3D;
   ns.PALETTES = PALETTES;
-})(window.Audio3D);
+};
+window.Audio3D.installWorld(window.Audio3D);

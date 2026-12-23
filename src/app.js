@@ -14,7 +14,7 @@
   let world = null;
 
   const opts = {
-    worldType: 'city',
+    worldType: 'auto',
     palette: 'cyber',
     format: '16:9',
     speed: 1.0,
@@ -54,8 +54,85 @@
       $('trackInfo').innerHTML = '<strong>Ошибка:</strong> не удалось загрузить Three.js с CDN (проверьте интернет).';
       return false;
     }
-    world = new World3D(width, height);
+    try { world = new World3D(width, height); }
+    catch { $('trackInfo').textContent='WebGL недоступен. Можно использовать рисованные сцены.'; return false; }
     return true;
+  }
+
+  let sourceFile, job, downloadUrl;
+  const classic = 'Ни один человек не может долго быть двуликим: иметь одно лицо для себя, а другое — для толпы. В конце концов он сам перестанет понимать, какое из них подлинное.';
+  let randomQuote;
+  function shuffle() {
+    const pool=ns.quotes.filter(q=>q!==randomQuote);
+    randomQuote=pool[Math.floor(Math.random()*pool.length)];
+    $('selectedQuote').textContent=randomQuote;
+  }
+  function settings(){
+    const ending=$('ending').value;
+    const text=ending==='custom'?$('customText').value.trim():ending==='random'?randomQuote:classic;
+    return {...opts,ending,text,mood:$('mood').value,effect:$('effect').value,cuts:engine.analysis?.cuts};
+  }
+
+  function syncControls() {
+    const ending=$('ending').value;
+    $('customText').hidden=ending!=='custom';
+    $('shuffle').hidden=$('selectedQuote').hidden=ending!=='random';
+    audioEl.loop=ending==='loop';
+    $('chapters').hidden=opts.worldType!=='auto';
+    $('paletteSelect').parentElement.hidden=ns.moods.has(opts.worldType);
+    $('mood').parentElement.hidden=opts.worldType!=='auto';
+    $('effect').options[0].textContent=opts.worldType==='auto'?'По настроению':'Оригинал';
+    $('shakeSlider').parentElement.hidden=ns.moods.has(opts.worldType)&&opts.worldType!=='auto';
+    $('ending').querySelector('[value=vanish]').textContent=['auto','yard'].includes(opts.worldType)?'Исчезновение героя':'Уход в темноту';
+  }
+
+  function timeline(time,duration){
+    if(opts.worldType!=='auto')return;
+    const cuts=engine.analysis?.cuts||ns.defaultCuts(duration||60);
+    const index=ns.chapterAt(cuts,time);
+    [...$('chapters').children].forEach((el,i)=>{
+      const label=ns.chapters[i]+' · '+fmtTime(cuts[i]);
+      if(el.textContent!==label)el.textContent=label;
+      el.disabled=!duration;
+      el.classList.toggle('active',index===i);
+    });
+  }
+
+  async function exportAll(){
+    if(job){job.abort();return;}
+    if(!sourceFile||engine.mode!=='file')return;
+    const file=sourceFile, name=filename, config=settings();
+    const resolution={height:+$('resolution').value,fps:+$('fps').value,quality:+$('quality').value};
+    job=new AbortController();
+    const status=$('exportStatus');
+    $('exportBtn').textContent='Отменить экспорт';
+    $('progress').hidden=false;
+    $('progress').value=0;
+    $('download').hidden=true;
+    status.textContent='Подготовка звука…';
+    try{
+      await engine.pending;
+      job.signal.throwIfAborted();
+      if(!engine.analysis)throw Error('Не удалось декодировать файл. Попробуйте обычную запись.');
+      config.cuts=engine.analysis.cuts;
+      const blob=await ns.exportClip(file,engine.analysis,config,resolution,n=>{
+        $('progress').value=n;
+        status.textContent='Рендер · '+n+'% · Не закрывайте вкладку';
+      },job.signal);
+      if(downloadUrl)URL.revokeObjectURL(downloadUrl);
+      downloadUrl=URL.createObjectURL(blob);
+      $('download').href=downloadUrl;
+      $('download').download=name+'.webm';
+      $('download').hidden=false;
+      status.textContent='Готово · '+(blob.size/1048576).toFixed(1)+' МБ';
+    } catch(e){
+      status.textContent=job.signal.aborted?'Экспорт отменён':'Экспорт не завершён. '+e.message;
+    }finally{
+      job=null;
+      $('progress').hidden=true;
+      $('exportBtn').textContent='Экспортировать весь трек';
+      $('exportBtn').disabled=engine.mode!=='file';
+    }
   }
 
   function loop(ts) {
@@ -66,27 +143,14 @@
 
     const metrics = engine.getMetrics();
 
-    if (ns.moods.has(opts.worldType)) {
-      const time = engine.mode === 'none' ? ts / 1000 : engine.getCurrentTime();
-      ns.drawMood(ctx, width, height, time * opts.speed, metrics.bass * opts.react, opts.worldType,
-        time, $('quoteEnabled').checked ? engine.getDuration() : 0);
-    } else if (world) {
-      // Даже на паузе мир плавно дышит, чтобы экран был живым
-      const effSpeed = engine.isPlaying() ? opts.speed : opts.speed * 0.22;
-      world.updateAndRender(dt, metrics, {
-        speed: opts.worldType === 'city' ? opts.speed : effSpeed,
-        trackTime: engine.getCurrentTime(),
-        build: engine.buildProgress(),
-        preview: engine.mode === 'none',
-        react: opts.react,
-        shake: engine.isPlaying() ? opts.shake : 0.15
-      });
-      ctx.drawImage(world.getCanvas(), 0, 0, width, height);
-    } else {
-      ctx.fillStyle = '#070b12';
-      ctx.fillRect(0, 0, width, height);
-    }
-
+    const time=engine.mode==='none'?ts/1000:engine.getCurrentTime();
+    const duration=engine.getDuration();
+    const config=settings();
+    if(!duration)config.cuts=ns.defaultCuts(60);
+    if(engine.mode==='none')config.ending='none';
+    const clock=duration?time:time%60;
+    ns.renderClip(ctx,width,height,clock,duration,metrics,config,world,dt,engine.buildProgress());
+    timeline(clock,duration);
     // Обновление таймлайна
     const cur = engine.getCurrentTime();
     const dur = engine.getDuration();
@@ -168,7 +232,17 @@
 
   function handleAudioFile(file) {
     if (!file || !file.type.startsWith('audio/')) return;
+    if(job)job.abort();
+    if(downloadUrl)URL.revokeObjectURL(downloadUrl);
+    $('download').hidden=true;
+    sourceFile=file;
+    shuffle();
     engine.loadFile(file);
+    $('exportBtn').disabled=false;
+    $('exportStatus').textContent='Анализируем музыку…';
+    engine.pending.then(()=>{
+      if(sourceFile===file && !job)$('exportStatus').textContent=engine.analysis?'Анализ готов · разрешение / FPS / качество':'Нет анализа · доступна обычная запись';
+    });
     $('trackInfo').textContent = 'Загружен трек · ' + file.name;
     filename = file.name.replace(/\.[^.]+$/, '');
     $('stageHint').style.display = 'none';
@@ -192,11 +266,15 @@
     });
 
     $('demoTrackBtn').addEventListener('click', () => {
+      if(job)job.abort();
+      sourceFile=null;
+      $('exportBtn').disabled=true;
+      $('exportStatus').textContent='Для экспорта загрузите аудиофайл';
       engine.startDemoMode();
       filename = 'demo';
       $('playBtn').textContent = '⏸ Пауза';
       $('stageHint').style.display = 'none';
-      $('trackInfo').innerHTML = 'Играет встроенный <strong>Synthwave-бит (118 BPM)</strong>. Переключайте 3D-миры и палитры на лету!';
+      $('trackInfo').textContent = 'Демо · 118 BPM. Нажмите на часть трека для перехода.';
     });
 
     $('playBtn').addEventListener('click', () => {
@@ -238,11 +316,12 @@
 
     $('worldSelect').addEventListener('change', (e) => {
       opts.worldType = e.target.value;
-      $('quoteOption').hidden = opts.worldType !== 'yard';
+      if(!['auto','yard'].includes(opts.worldType) && $('ending').value==='classic')$('ending').value='none';
+      syncControls();
       const mood = ns.moods.has(opts.worldType);
       $('paletteSelect').disabled = mood;
       $('stageHint').style.display = mood || engine.mode !== 'none' ? 'none' : '';
-      $('shakeSlider').disabled = mood;
+      $('shakeSlider').disabled = mood && opts.worldType!=='auto';
       if (world && !mood) world.setWorld(opts.worldType);
     });
 
@@ -290,6 +369,16 @@
     });
   }
 
+  shuffle();
+  syncControls();
+  $('shuffle').onclick=shuffle;
+  $('ending').onchange=syncControls;
+  $('exportBtn').onclick=exportAll;
+  ns.chapters.forEach((name,i)=>{
+    const button=document.createElement('button');
+    button.onclick=()=>engine.seek((engine.analysis?.cuts||ns.defaultCuts(engine.getDuration()))[i]);
+    $('chapters').append(button);
+  });
   initThree();
   bindUI();
   requestAnimationFrame(loop);
