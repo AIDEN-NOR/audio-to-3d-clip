@@ -73,6 +73,7 @@ window.Audio3D = window.Audio3D || {};
         this.audioEl.pause();
         this.audioEl.currentTime = 0;
       }
+      this.stopDemo();
       this.mode = 'demo';
       this.demoStep = 0;
       this.demoElapsed = 0;
@@ -85,6 +86,7 @@ window.Audio3D = window.Audio3D || {};
         this.audioEl.play().catch(() => {});
       } else if (this.mode === 'demo') {
         if (this.demoPlaying) return;
+        this.demoStart = this.ctx.currentTime;
         this.demoPlaying = true;
         this._startDemoLoop();
       }
@@ -99,6 +101,7 @@ window.Audio3D = window.Audio3D || {};
     }
 
     stopDemo() {
+      if (this.demoPlaying) this.demoElapsed = this.getCurrentTime();
       this.demoPlaying = false;
       if (this.demoTimer) {
         clearInterval(this.demoTimer);
@@ -114,6 +117,9 @@ window.Audio3D = window.Audio3D || {};
 
     getCurrentTime() {
       if (this.mode === 'file') return this.audioEl ? this.audioEl.currentTime : 0;
+      if (this.mode === 'demo' && this.demoPlaying) {
+        return (this.demoElapsed + this.ctx.currentTime - this.demoStart) % this.demoDuration;
+      }
       if (this.mode === 'demo') return this.demoElapsed;
       return 0;
     }
@@ -128,6 +134,7 @@ window.Audio3D = window.Audio3D || {};
       if (this.mode === 'file' && this.audioEl) {
         this.audioEl.currentTime = Math.max(0, Math.min(this.getDuration() || sec, sec));
       } else if (this.mode === 'demo') {
+        this.demoStart = this.ctx.currentTime;
         this.demoElapsed = Math.max(0, Math.min(this.demoDuration, sec));
       }
     }
@@ -149,7 +156,7 @@ window.Audio3D = window.Audio3D || {};
         const now = this.ctx.currentTime;
         const s = this.demoStep;
         this.demoStep++;
-        this.demoElapsed = (this.demoElapsed + stepSec) % this.demoDuration;
+
 
         // 1. Бочка (Kick) на каждую четверть
         if (s % 4 === 0) {

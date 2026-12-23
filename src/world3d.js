@@ -160,7 +160,7 @@ window.Audio3D = window.Audio3D || {};
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const mat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.1, transparent: true, opacity: 0.78 });
+      const mat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.46, transparent: true, opacity: 0.78 });
       this.stars = new THREE.Points(geo, mat);
       this.scene.add(this.stars);
     }
@@ -169,6 +169,8 @@ window.Audio3D = window.Audio3D || {};
       while (this.worldGroup.children.length > 0) {
         const ch = this.worldGroup.children.pop();
         ch.traverse((o) => {
+          if (o.isInstancedMesh) o.dispose();
+          if (o.material?.map) o.material.map.dispose();
           if (o.geometry) o.geometry.dispose();
           if (o.material) {
             if (Array.isArray(o.material)) o.material.forEach(m => m.dispose());
@@ -214,56 +216,92 @@ window.Audio3D = window.Audio3D || {};
       grid.position.set(0, 0.05, -120);
       this.worldGroup.add(grid);
 
-      // Небоскрёбы по обе стороны проспекта (InstancedMesh)
-      const bCount = 240;
+      // Повторяемые кварталы без пересечений. Один набор матриц на слой.
       const buildings = [];
-      const spanZ = 280;
-      for (let i = 0; i < bCount; i++) {
-        const side = i % 2 === 0 ? -1 : 1;
-        const lane = Math.floor(Math.random() * 4);
-        const x = side * (16 + lane * 13 + Math.random() * 5);
-        const z = -Math.random() * spanZ + 25;
-        const w = 5.5 + Math.random() * 5.5;
-        const d = 5.5 + Math.random() * 5.5;
-        const baseH = 10 + Math.random() * 34 + lane * 7;
-        const band = i % 3; // 0=bass, 1=mid, 2=high
-        buildings.push({ x, z, w, d, baseH, band });
+      const spanZ = 336;
+      let seed = 391;
+      const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+      for (let row = 0; row < 24; row++) {
+        for (let lane = 0; lane < 8; lane++) {
+          for (const side of [-1, 1]) {
+            const landmark = random() < 0.18;
+            buildings.push({
+              x: side * (18 + lane * 14 + random() * 2),
+              z: 28 - row * 14, w: 7 + random() * 5, d: 7 + random() * 5,
+              height: 9 + random() * 22 + lane * 6 + (landmark ? 34 : 0),
+              delay: lane * 0.054 + Math.min(row, 24-row) * 0.021 + random() * 0.1,
+              band: Math.floor(random() * 3), landmark
+            });
+          }
+        }
       }
 
-      const bGeo = new THREE.BoxGeometry(1, 1, 1);
-      const bMat = new THREE.MeshStandardMaterial({
-        color: 0x10182b,
-        roughness: 0.28,
-        metalness: 0.72
+      const layer = (material, count = buildings.length) => {
+        const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), material, count);
+        mesh.frustumCulled = false;
+        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        this.worldGroup.add(mesh);
+        return mesh;
+      };
+      // Координаты этажей считаются в метрах, чтобы окна не растягивались при росте.
+      const towers = layer(new THREE.ShaderMaterial({
+        uniforms: { haze: { value: new THREE.Color(p.fog) } },
+        vertexShader: `
+          varying vec3 wall, tint;
+          varying float distanceZ;
+          void main(){
+            vec4 pos = instanceMatrix * vec4(position,1.);
+            wall = vec3(uv.x * (abs(normal.z) > .5 ? instanceMatrix[0].x : instanceMatrix[2].z),
+                        pos.y, abs(normal.y));
+            tint = instanceColor;
+            vec4 view = modelViewMatrix * pos;
+            distanceZ = -view.z;
+            gl_Position = projectionMatrix * view;
+          }`,
+        fragmentShader: `
+          varying vec3 wall, tint;
+          varying float distanceZ;
+          uniform vec3 haze;
+          void main(){
+            vec2 tile = wall.xy * vec2(1.45, .92);
+            vec2 cell = floor(tile);
+            float light = fract(sin(dot(cell,vec2(12.9898,78.233))) * 43758.54);
+            vec2 edge = abs(fract(tile)-.5);
+            vec2 mask = 1.-smoothstep(vec2(.29,.12),vec2(.42,.28),edge);
+            float windows = mask.x * mask.y * step(.56,light);
+            float strip = 1.-smoothstep(.06,.18,abs(wall.x-.42));
+            vec3 color = vec3(.005,.009,.027) + tint * (.018 + windows * light + strip);
+            if(wall.z > .5) color = vec3(.016,.022,.054);
+            gl_FragColor = vec4(mix(haze,color,exp(-.000045*distanceZ*distanceZ)),1.);
+            #include <encodings_fragment>
+          }`
+      }));
+      const neon = layer(new THREE.MeshBasicMaterial());
+      const spires = layer(new THREE.MeshBasicMaterial());
+      const traffic = layer(new THREE.MeshBasicMaterial(), 96);
+      const colors = [p.primary, p.secondary, p.accent].map(hex => new THREE.Color(hex));
+      buildings.forEach((b,i) => {
+        neon.setColorAt(i, colors[b.band]);
+        spires.setColorAt(i, colors[(b.band+1)%3]);
       });
-      const bMesh = new THREE.InstancedMesh(bGeo, bMat, bCount);
-      this.worldGroup.add(bMesh);
+      for (let i=0; i<traffic.count; i++) traffic.setColorAt(i, colors[i%2]);
 
-      // Неоновые шапки/полосы на вершинах небоскрёбов
-      const capGeo = new THREE.BoxGeometry(1.04, 0.75, 1.04);
-      const capMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-      const capMesh = new THREE.InstancedMesh(capGeo, capMat, bCount);
-      for (let i = 0; i < bCount; i++) {
-        const colHex = i % 3 === 0 ? p.primary : (i % 3 === 1 ? p.secondary : p.accent);
-        this._tmpCol.setHex(colHex);
-        capMesh.setColorAt(i, this._tmpCol);
-      }
-      capMesh.instanceColor.needsUpdate = true;
-      this.worldGroup.add(capMesh);
-
-      // Светящиеся арки над проспектом
-      const archCount = 12;
-      const arches = [];
-      const archGeo = new THREE.TorusGeometry(13.5, 0.22, 8, 24, Math.PI);
-      const archMat = new THREE.MeshBasicMaterial({ color: p.primary });
-      for (let i = 0; i < archCount; i++) {
-        const m = new THREE.Mesh(archGeo, archMat);
-        m.position.set(0, 0.2, -i * (spanZ / archCount) + 20);
-        this.worldGroup.add(m);
-        arches.push(m);
-      }
-
-      this._cityData = { sunMesh, grid, buildings, bMesh, capMesh, arches, spanZ };
+      // Световой ореол за диском солнца
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      const glow = ctx.createRadialGradient(128,128,0,128,128,128);
+      glow.addColorStop(0, p.sunTop);
+      glow.addColorStop(.4, p.sunTop + '68');
+      glow.addColorStop(1, p.sunTop + '00');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0,0,256,256);
+      const halo = new THREE.Mesh(new THREE.PlaneGeometry(340,340),
+        new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas), transparent:true,
+          blending:THREE.AdditiveBlending, depthWrite:false, fog:false}));
+      halo.position.set(0,44,-232);
+      this.worldGroup.add(halo);
+      this._cityData = { sunMesh, grid, buildings, towers, neon, spires, traffic, colors, spanZ };
     }
 
     // --- МИР 2: ВОЛНОВОЙ 3D-ЛАНДШАФТ (SYNTHWAVE TERRAIN) ---
@@ -371,8 +409,8 @@ window.Audio3D = window.Audio3D || {};
      */
     updateAndRender(dt, metrics, opts) {
       const speed = (opts.speed || 1.0);
-      const react = (opts.react || 1.2);
-      const shake = (opts.shake || 0.6);
+      const react = (opts.react ?? 1.2);
+      const shake = (opts.shake ?? 0.6);
 
       const bass = Math.min(1.5, metrics.bass * react);
       const mid = Math.min(1.5, metrics.mid * react);
@@ -401,7 +439,7 @@ window.Audio3D = window.Audio3D || {};
       this.stars.geometry.attributes.position.needsUpdate = true;
 
       if (this.worldType === 'city' && this._cityData) {
-        this._updateCity(dt, speed, bass, mid, high, beat);
+        this._updateCity(opts, bass, mid, high, beat);
       } else if (this.worldType === 'terrain' && this._terrainData) {
         this._updateTerrain(dt, speed, bass, mid, high, beat, metrics.bins);
       } else if (this.worldType === 'tunnel' && this._tunnelData) {
@@ -411,42 +449,47 @@ window.Audio3D = window.Audio3D || {};
       this.renderer.render(this.scene, this.camera);
     }
 
-    _updateCity(dt, speed, bass, mid, high, beat) {
-      const cd = this._cityData;
-      const moveZ = (42 + bass * 38) * speed * dt;
-
-      cd.sunMesh.scale.setScalar(1 + bass * 0.16 + beat * 0.08);
-      cd.grid.position.z = ((cd.grid.position.z + moveZ) % (320 / 48)) - 120;
-
+    _updateCity(opts, bass, mid, high, beat) {
+      const {sunMesh, grid, buildings, towers, neon, spires, traffic, colors, spanZ} = this._cityData;
+      const t = opts.trackTime;
+      const progress = opts.preview ? 1 : t / Math.min(20, (opts.duration || 60) * .65);
+      const travel = t * opts.speed * 10;
+      const smooth = x => {
+        x = Math.max(0, Math.min(1, x));
+        return x*x*(3-2*x);
+      };
+      const lift = smooth(progress * 1.4) * (1-smooth((progress-.72)*2));
+      this.camera.position.y += lift * 51;
+      this.camera.lookAt(0, 10 + lift * 7, -78);
+      sunMesh.scale.setScalar(1 + bass * .09 + beat * .04);
+      grid.position.z = travel % (320/48) - 120;
       const d = this._dummy;
-      for (let i = 0; i < cd.buildings.length; i++) {
-        const b = cd.buildings[i];
-        b.z += moveZ;
-        if (b.z > 30) b.z -= cd.spanZ;
-
-        const lvl = b.band === 0 ? bass : (b.band === 1 ? mid : high);
-        const h = b.baseH * (0.72 + lvl * 1.15);
-
-        d.position.set(b.x, h * 0.5, b.z);
-        d.rotation.set(0, 0, 0);
-        d.scale.set(b.w, h, b.d);
+      const place = (mesh,i,x,y,z,w,h,depth) => {
+        d.position.set(x,h && depth ? y : -10,z);
+        d.scale.set(w,h,depth);
         d.updateMatrix();
-        cd.bMesh.setMatrixAt(i, d.matrix);
-
-        d.position.set(b.x, h + 0.35, b.z);
-        d.scale.set(b.w, 1 + beat * 0.8, b.d);
-        d.updateMatrix();
-        cd.capMesh.setMatrixAt(i, d.matrix);
-      }
-      cd.bMesh.instanceMatrix.needsUpdate = true;
-      cd.capMesh.instanceMatrix.needsUpdate = true;
-
-      cd.arches.forEach((m) => {
-        m.position.z += moveZ;
-        if (m.position.z > 28) m.position.z -= cd.spanZ;
-        const sc = 1 + beat * 0.12 + bass * 0.06;
-        m.scale.set(sc, sc, 1);
+        mesh.setMatrixAt(i,d.matrix);
+      };
+      const levels = [bass,mid,high];
+      buildings.forEach((b,i) => {
+        const z = 32 - ((32-b.z-travel%spanZ+spanZ)%spanZ);
+        const growth = smooth((progress-b.delay)/.26);
+        const h = b.height * growth;
+        const level = levels[b.band];
+        towers.setColorAt(i,this._tmpCol.copy(colors[b.band]).multiplyScalar(.34+level*1.6));
+        place(towers,i,b.x,h/2,z,b.w,h,b.d);
+        place(neon,i,b.x,h,z,b.w+.14,growth*(.24+beat*.55),b.d+.14);
+        const mast = growth * (b.landmark ? 11 : 1.3);
+        place(spires,i,b.x,h+mast/2,z,.17,mast,.17);
       });
+      towers.instanceColor.needsUpdate = true;
+      for (let i=0; i<traffic.count; i++) {
+        const side = i%2 ? 1 : -1;
+        const z = 30 - ((i*73 + t*(48+side*22)*opts.speed)%280);
+        const x = side*(2.5 + (i%7)*1.25);
+        place(traffic,i,x,i%5 ? .22 : 6+i%13,z,.13,.09,(3+high*10)*smooth(progress*5));
+      }
+      for (const mesh of [towers,neon,spires,traffic]) mesh.instanceMatrix.needsUpdate = true;
     }
 
     _updateTerrain(dt, speed, bass, mid, high, beat, bins) {

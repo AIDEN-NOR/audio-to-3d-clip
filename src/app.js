@@ -131,7 +131,10 @@
       // Даже на паузе мир плавно дышит, чтобы экран был живым
       const effSpeed = engine.isPlaying() ? opts.speed : opts.speed * 0.22;
       world.updateAndRender(dt, metrics, {
-        speed: effSpeed,
+        speed: opts.worldType === 'city' ? opts.speed : effSpeed,
+        trackTime: engine.getCurrentTime(),
+        duration: engine.getDuration(),
+        preview: engine.mode === 'none',
         react: opts.react,
         shake: engine.isPlaying() ? opts.shake : 0.15
       });
