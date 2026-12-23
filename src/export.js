@@ -1,7 +1,7 @@
 (function(ns) {
   'use strict';
   // This function runs in a dedicated worker. No playback clock or DOM.
-  async function encode({o,w,h,fps,quality,channels,analysis,avatar,three}) {
+  async function encode({o,w,h,fps,quality,channels,analysis,avatar,guest,three}) {
     const {Muxer,ArrayBufferTarget}=self.muxLibrary;
     const target=new ArrayBufferTarget();
     const rate=48000, samples=channels[0].length, duration=samples/rate;
@@ -13,6 +13,7 @@
     const ctx=screen.getContext('2d',{alpha:false,willReadFrequently:true});
     const api=self.Audio3D;
     api.doomer=avatar;
+    api.kitchenGuest=guest;
     let world;
     if(!api.moods.has(o.worldType)){
       if (three.url) importScripts(three.url);
@@ -79,6 +80,12 @@
     const channels=Array.from({length:Math.min(2,pcm.numberOfChannels)},(_,i)=>pcm.getChannelData(i).slice());
     await ns.doomer.decode();
     const avatar=await createImageBitmap(ns.doomer);
+    const needsGuest=o.worldType==='kitchen'||(o.worldType==='auto'&&o.mood==='nostalgia');
+    let guest;
+    if(needsGuest){
+      await ns.kitchenGuest.decode();
+      guest=await createImageBitmap(ns.kitchenGuest);
+    }
     signal.throwIfAborted();
     // Serialise shared scene functions to support direct file:// launches too.
     const source=['self.Audio3D={};',
@@ -96,8 +103,8 @@
           else if(data.file)resolve(new Blob([data.file],{type:'video/webm'}));
           else onProgress(data.percent);
         };
-        worker.postMessage({o,analysis,avatar,channels,w:landscape?width:height,h:landscape?height:width,
-          fps,quality,three:{url:document.querySelector('script[data-three]').src,code:document.querySelector('script[data-three]').textContent}},[avatar,...channels.map(c=>c.buffer)]);
+        worker.postMessage({o,analysis,avatar,guest,channels,w:landscape?width:height,h:landscape?height:width,
+          fps,quality,three:{url:document.querySelector('script[data-three]').src,code:document.querySelector('script[data-three]').textContent}},[avatar,...(guest?[guest]:[]),...channels.map(c=>c.buffer)]);
       });
     } finally {worker.terminate();URL.revokeObjectURL(url);}
   };

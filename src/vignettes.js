@@ -468,7 +468,44 @@ window.Audio3D.installScenes = function (ns) {
     c.restore();
   }
 
-  function interior(c,t,bus,alpha) {
+  // Контур сидящего персонажа на исходном постере 1122 × 1402.
+  const seated = new Path2D(
+    'M345 296L345 285Q283 238 313 141Q330 68 412 32Q501 0 584 62' +
+    'Q633 103 646 173L636 217Q648 262 630 297L610 329L603 372' +
+    'L624 386L618 396L598 384L580 404L626 415Q698 429 700 487' +
+    'L726 528L773 594Q803 649 787 718L780 730L640 735' +
+    'Q619 758 575 761L556 752L468 752L452 764L342 777L200 789' +
+    'Q138 796 115 751L86 651Q80 601 116 545L145 474Q167 423 223 402' +
+    'Q237 367 274 369Q292 331 346 326Z');
+  function kitchenGuest(c,t,alpha,narrow) {
+    const img=ns.kitchenGuest;
+    if(!img || !(img.naturalWidth || img.width) || alpha<=0)return;
+    const {glow,path}=ink(c);
+    c.save();
+    c.globalAlpha=alpha;
+    c.translate(narrow?-343:-439,50);
+    c.scale(.69,.69);
+    c.translate(0,766);
+    c.scale(1,1+.005*Math.sin(t*1.72));
+    c.translate(0,-766);
+    c.save();
+    c.clip(seated);
+    c.drawImage(img,0,0);
+    if((t+.2)%5.1<.14){
+      path('M446 229Q474 224 499 231M557 236Q577 233 610 236',null,'#fdfdfd',14);
+      path('M445 229Q471 240 499 232M557 235Q586 246 611 237',null,'#201c23',3);
+    }
+    c.restore();
+    glow(619,390,11+4*Math.sin(t*2),'#ff732c');
+    for(let i=0;i<45;i++){
+      const a=(i/45+t*.28)%1;
+      glow(620+a*61+a*22*Math.sin(10*a-t*2),390-230*a,5+a*24,
+        'rgba(230,235,242,'+.22*(1-a)+')');
+    }
+    c.restore();
+  }
+
+  function interior(c,t,bus,alpha,narrow) {
     const {rect,path,glow}=ink(c);
     rect(-650,0,1300,720,bus?'#122332':'#282424');
     c.save();
@@ -511,25 +548,25 @@ window.Audio3D.installScenes = function (ns) {
     for(let x=-650;x<650;x+=68)rect(x,451,2,180,'#493739');
     rect(-640,506,1280,214,'#574039');
     for(let y=519;y<720;y+=39)rect(-650,y,1300,2,'#352926');
+    c.save();c.translate(narrow?234:375,0);
     rect(-116,0,4,91,'#080e13');
     path('M-139 75H-89L-39 141H-189Z','#354031','#171614',4);
     glow(-114,143,325,'#ffc47177');
     rect(-188,140,148,5,'#ffdfa0');
+    c.restore();
+    kitchenGuest(c,t,alpha,narrow);
+    c.save();c.translate(narrow?20:155,narrow?-451:0);
     rect(42,458,132,48,'#100e0e');
     c.font='bold 34px monospace';c.fillStyle='#ff8750';c.fillText('03:47',55,494);
     glow(107,478,76,'#ff532827');
+    c.restore();
+    c.save();c.translate(narrow?3:360,74);
     path('M-55 539Q-2 550 -39 583L-67 587',null,'#ab9b88',12);
     path('M-157 516L-146 598Q-97 614 -56 598L-50 516Z','#d4c2aa','#271d1a',3);
     path('M-154 518Q-109 496 -53 518Q-104 541 -154 518Z','#39231b','#eee1c8',5);
+    c.restore();
     path('M32 602Q99 619 163 602L154 635Q93 658 40 633Z','#5d6767','#98948a',3);
     path('M33 602Q94 578 163 602Q91 628 33 602Z','#292525','#beb1a1',4);
-    path('M99 600l75 -31',null,'#e4d8c6',9);
-    path('M155 577l24 -10',null,'#b27643',10);
-    glow(99,600,13,'#ff6e28');
-    for(let j=0;j<55;j++){
-      const a=(j/55+t*.2)%1;
-      glow(99+a*33*Math.sin(a*9+t),600-a*206,5+a*24,'rgba(221,232,241,'+.16*(1-a)+')');
-    }
   }
 
   ns.story=function(c,w,h,t,energy,shot,p,alpha,beat,mood,shake) {
@@ -540,7 +577,7 @@ window.Audio3D.installScenes = function (ns) {
     const {rect,path,glow}=ink(c);
     if(shot==='bus'||shot==='kitchen'){
       c.save();c.translate(w/2,0);c.scale(h/720,h/720);
-      interior(c,t,shot==='bus',alpha);
+      interior(c,t,shot==='bus',alpha,w<h);
       c.restore();
       return;
     }
