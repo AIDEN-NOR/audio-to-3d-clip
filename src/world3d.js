@@ -186,11 +186,9 @@ window.Audio3D.installWorld = function (ns) {
     }
 
     setWorld(type) {
-      this.worldType = type;
+      this.worldType = 'city';
       this._clearWorld();
-      if (type === 'terrain') this._initTerrainWorld();
-      else if (type === 'tunnel') this._initTunnelWorld();
-      else this._initCityWorld();
+      this._initCityWorld();
     }
 
     // --- МИР 1: НЕОНОВЫЙ 3D-ГОРОД ---
@@ -442,10 +440,6 @@ window.Audio3D.installWorld = function (ns) {
 
       if (this.worldType === 'city' && this._cityData) {
         this._updateCity(opts, bass, mid, high, beat);
-      } else if (this.worldType === 'terrain' && this._terrainData) {
-        this._updateTerrain(dt, speed, bass, mid, high, beat, metrics.bins);
-      } else if (this.worldType === 'tunnel' && this._tunnelData) {
-        this._updateTunnel(dt, speed, bass, mid, high, beat);
       }
 
       this.renderer.render(this.scene, this.camera);

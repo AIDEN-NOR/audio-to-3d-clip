@@ -144,16 +144,16 @@ window.Audio3D.installDirector = function (ns) {
 
   // Карта ночи. Группы соответствуют шести границам анализа песни.
   const routes = {
-    melancholy: [['desk','stairs'],['door','sky'],['store','bus'],['train','roof'],['bridge','kitchen','bath'],['dawn']],
-    nostalgia: [['desk','stairs'],['door','sky'],['store','bus'],['train','roof'],['bridge','kitchen','bath'],['dawn']],
-    alone: [['empty','stairs'],['door','store'],['diner','bus'],['train','bridge'],['roof','kitchen','desk'],['dawn']],
-    anger: [['desk','stairs'],['door','close'],['bridge','train'],['storm','run','storm'],['roof','bath'],['dawn']],
-    joy: [['desk','stairs'],['door','sky'],['bus','train'],['bridge','roof'],['diner','sky'],['dawn']],
-    fear: [['desk','stairs'],['door','anxiety'],['store','train'],['storm','anxiety'],['therapy','stairs','bath'],['dawn']]
+    melancholy: [['desk','stairs','elevator'],['door','sky','busstop'],['store','bus','platform'],['train','underpass','roof'],['bridge','taxi','kitchen','bath','balcony'],['dawn']],
+    nostalgia: [['desk','stairs'],['door','sky','playground'],['store','bus','bench'],['train','roof','factory'],['bridge','kitchen','bath','sea'],['dawn']],
+    alone: [['empty','stairs','elevator'],['door','store','phonebooth'],['diner','bus','platform'],['train','bridge','underpass'],['roof','kitchen','crt_tv','balcony'],['dawn']],
+    anger: [['desk','stairs'],['door','close','factory'],['bridge','train','underpass'],['storm','run','storm'],['roof','bath','sea'],['dawn']],
+    joy: [['desk','stairs'],['door','sky','bench'],['bus','train','taxi'],['bridge','roof','sea'],['diner','sky','balcony'],['dawn']],
+    fear: [['desk','stairs','elevator'],['door','anxiety','underpass'],['store','train','phonebooth'],['storm','anxiety','factory'],['therapy','crt_tv','bath'],['dawn']]
   };
   const memories = {
-    melancholy:['phone','love','vacant'], nostalgia:['childhood','friends','family','love','phone','vacant'],
-    alone:['vacant','phone'], fear:['vacant'], joy:['friends','love'], anger:[]
+    melancholy:['phone','love','vacant','bench','sea','crt_tv'], nostalgia:['childhood','friends','family','love','phone','vacant'],
+    alone:['vacant','phone','playground','crt_tv'], fear:['vacant','phonebooth'], joy:['friends','love','sea'], anger:[]
   };
   ns.plan = function(cuts,duration,mood){
     const scenes=[];

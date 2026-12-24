@@ -975,6 +975,12 @@ window.Audio3D.installScenes = function (ns) {
   }
 
   ns.story=function(c,w,h,t,energy,shot,p,alpha,beat,mood,shake) {
+    if(ns.EXTRA_SCENE_IDS && ns.EXTRA_SCENE_IDS.includes(shot)){
+      ns.drawExtraScene(c,w,h,t,energy,shot,{
+        ink, rain, upperBody, drawWalkingDoomer, getSkyline: () => (skyline ||= street())
+      });
+      return;
+    }
     if(ns.atlasFor(shot))return illustrated(c,w,h,t,energy,shot,p);
     if(shot==='bath')return bathroom(c,w,h,t);
     if(shot==='run')t*=1.65;
@@ -1052,7 +1058,7 @@ window.Audio3D.installScenes = function (ns) {
     c.restore();
   }
 
-  ns.moods = new Set([...night,...past,'bus','dawn','bath','auto','sky','kitchen','yard', 'therapy', 'anxiety', 'diner']);
+  ns.moods = new Set([...night,...past,...(ns.EXTRA_SCENE_IDS || []),'bus','dawn','bath','auto','sky','kitchen','yard', 'therapy', 'anxiety', 'diner']);
   ns.drawMood = function (c, w, h, t, energy, type, time=0, duration=0) {
     if (type === 'yard') {
       const span = Math.min(15, duration*.45);
